@@ -1,0 +1,27 @@
+\documentclass[a4paper,twoside]{book}
+\usepackage{xcolor}
+\newcommand{\gai}[1]{{\color{blue}#1}}
+\begin{document}
+\frontmatter
+\tableofcontents
+\mainmatter
+\chapter{First}
+\section{A \gai{marked} title}
+The opening paragraph stands on an odd page of a two-sided book. \gai{This marked sentence is long
+enough to start in the middle of one line, to fill the whole of the next line from margin to margin,
+and to end somewhere in a third line, so that its middle rectangle shows where the text block begins.}
+Ordinary text follows the mark.
+
+\newpage
+The next paragraph stands on an even page, whose margins are mirrored. \gai{This marked sentence is long
+enough to start in the middle of one line, to fill the whole of the next line from margin to margin,
+and to end somewhere in a third line, so that its middle rectangle shows where the text block begins.}
+Ordinary text follows the mark.
+
+\noindent\begin{minipage}[t]{0.45\textwidth}
+The left box holds plain words only, a few lines of them, so that the right box has something beside it.
+\end{minipage}\hfill
+\begin{minipage}[t]{0.45\textwidth}
+The right box holds a mark. \gai{It runs over more than one line of this narrow box, which is the point.}
+\end{minipage}
+\end{document}

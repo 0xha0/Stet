@@ -1,0 +1,24 @@
+\documentclass[journal]{IEEEtran}
+\usepackage{xcolor}
+\usepackage[normalem]{ulem}
+\newcommand{\deleted}[1]{\textcolor{red}{\sout{#1}}}
+\newcommand{\revised}[1]{\textcolor{blue}{#1}}
+\newcommand{\accepted}[1]{\textcolor{black!55}{#1}}
+\begin{document}
+\title{A Two-Column Test Paper}
+\author{Test Author}
+\maketitle
+\begin{abstract}
+This paper tests the review tool. \revised{This sentence was added in the current round.}
+\end{abstract}
+\section{Introduction}
+The first paragraph has no change at all and only fills the column with ordinary words so that later
+marks land at different places on the page. \deleted{The old claim was too strong.} \revised{The new
+claim is stated with its condition.} More filler text follows the change so the line breaks differ.
+
+\accepted{This sentence was accepted in an earlier round.} Filler filler filler filler filler filler
+filler filler filler filler filler filler filler filler filler filler filler filler filler filler.
+\input{sections/method}
+\section{Conclusion}
+The paper ends here with a sentence the agent may comment on.
+\end{document}
