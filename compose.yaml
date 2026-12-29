@@ -1,0 +1,20 @@
+name: stet
+
+services:
+  stet:
+    build: .
+    image: stet:local
+    container_name: stet
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${STET_PORT:-6281}:6281"
+    environment:
+      TZ: ${TZ:-UTC}
+      # Shown on the home page, so that the author knows where a document has to be.
+      STET_DOCS: ${STET_DOCS}
+    volumes:
+      # Documents keep their host paths inside the container, so a path means the same to the agent, to the
+      # author and to the service. Only folders under this root can be reviewed.
+      - ${STET_DOCS:?set STET_DOCS in .env to the folder that holds your documents}:${STET_DOCS}
+      # The list of projects the service shows.
+      - ${STET_STATE:-${HOME}/.stet}:/state

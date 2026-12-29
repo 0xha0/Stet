@@ -1,0 +1,11 @@
+# On a Linux host with TeX Live: the small image, with the host's TeX Live instead of one of its own.
+# Used together with compose.yaml; .env.example says how. It cannot work on macOS or Windows, whose TeX Live has
+# programs for that system, while a container runs Linux: there run Stet without a container (README.md).
+services:
+  stet:
+    build:
+      args:
+        VARIANT: light
+    image: stet:light
+    volumes:
+      - ${STET_TEXLIVE:?set STET_TEXLIVE in .env to the folder of your TeX Live, such as /usr/local/texlive/2026}:/texlive:ro
