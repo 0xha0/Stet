@@ -1,0 +1,66 @@
+[project]
+name = "stet"
+version = "0.1.0"
+description = "Issue-style review of LaTeX documents between an author and an agent: a local page plus an MCP service"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Hao", email = "0xhaofan@gmail.com" }]
+keywords = ["latex", "review", "mcp", "agent", "writing"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Text Processing :: Markup :: LaTeX",
+]
+dependencies = ["mcp>=2.4"]
+
+[project.urls]
+Repository = "https://github.com/0xha0/stet"
+Issues = "https://github.com/0xha0/stet/issues"
+
+[project.scripts]
+stet = "stet.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/stet"]
+artifacts = ["src/stet/web/dist"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "ty>=1.5.0",
+]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "C90"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 9
+
+[tool.ruff.lint.isort]
+known-first-party = ["stet", "conftest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
+
+[tool.ty.environment]
+python-version = "3.11"
+extra-paths = ["scripts", "tests"]
+
+[tool.ty.terminal]
+error-on-warning = true
