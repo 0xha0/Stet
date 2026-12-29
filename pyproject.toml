@@ -20,8 +20,8 @@ classifiers = [
 dependencies = ["mcp>=2.4"]
 
 [project.urls]
-Repository = "https://github.com/0xha0/stet"
-Issues = "https://github.com/0xha0/stet/issues"
+Repository = "https://github.com/0xha0/Stet"
+Issues = "https://github.com/0xha0/Stet/issues"
 
 [project.scripts]
 stet = "stet.cli:main"

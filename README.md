@@ -51,7 +51,7 @@ Needs [uv](https://docs.astral.sh/uv/), Node.js 22.12 or later, poppler, and a T
 
 ```bash
 brew install uv node poppler        # macOS; on Linux take them from your distribution
-git clone https://github.com/0xha0/stet.git && cd stet
+git clone https://github.com/0xha0/Stet.git && cd Stet
 (cd frontend && npm ci && npm run build)
 uv run stet serve
 ```
@@ -64,7 +64,7 @@ your packages, your fonts and your own latexmk configuration.
 The container has everything but TeX, and reads the TeX Live of the host.
 
 ```bash
-git clone https://github.com/0xha0/stet.git && cd stet
+git clone https://github.com/0xha0/Stet.git && cd Stet
 cp .env.example .env
 ```
 
@@ -89,7 +89,7 @@ docker compose up -d --build
 ### The full image
 
 ```bash
-git clone https://github.com/0xha0/stet.git && cd stet
+git clone https://github.com/0xha0/Stet.git && cd Stet
 cp .env.example .env                             # set STET_DOCS
 docker compose up -d --build
 ```
