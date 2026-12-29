@@ -1,0 +1,91 @@
+% An invented paper to try Stet with. Its author marks text with two macros.
+\documentclass[journal]{IEEEtran}
+\usepackage{amsmath,xcolor,pgfplots}
+\usepackage[normalem]{ulem}
+\pgfplotsset{compat=1.18}
+\newcommand{\deleted}[1]{\textcolor{red}{\sout{#1}}}
+\newcommand{\revised}[1]{\textcolor{blue}{#1}}
+
+\begin{document}
+\title{How Long Should a Cache Keep an Answer?}
+\author{Sample Author}
+\maketitle
+
+\begin{abstract}
+A cache that keeps answers for a long time answers more requests, and answers more of them wrongly. We study this
+trade-off for a cache with a fixed lifetime. \deleted{We show that a short lifetime is always the best choice.}
+\revised{We show that the best lifetime grows with the cost of a miss and shrinks with the rate of updates.} The
+result is one equation that an operator can solve from two measured rates.
+\end{abstract}
+
+\section{Introduction}
+Most caches on the Internet forget an answer after a fixed time, its lifetime. The lifetime is usually a round number
+that somebody chose years ago. \deleted{Nobody has asked whether this number is right.} \revised{Operators seldom
+revisit this number, although both rates that it depends on are easy to measure.}
+
+A long lifetime saves work at the origin, since most requests never reach it. It also keeps answers that have changed
+in the meantime. Which of the two matters more depends on the service: an old weather map does little harm, while an
+old address sends its reader to the wrong machine.
+
+We make two contributions. First, we give the share of requests that a cache with a fixed lifetime answers with an old
+value. Second, we derive the lifetime that balances this share against the load on the origin.
+
+\section{Model}
+Requests for one item arrive as a Poisson process of rate $\lambda$, and the item changes at the origin as an
+independent Poisson process of rate $\mu$. After a miss the cache fetches the item and keeps it for a time $T$.
+\revised{The lifetime starts at the fetch and is not extended by later requests.}
+
+Between two fetches the cache serves $\lambda T$ requests on average, and the next request after that is a miss. The
+share of requests that miss is therefore
+\begin{equation}
+  M(T) = \frac{1}{1 + \lambda T}.
+  \label{eq:miss}
+\end{equation}
+A request that finds an answer of age $a$ receives an old value with probability $1 - e^{-\mu a}$. Averaging over the
+ages up to $T$ gives the share of requests that are answered with an old value,
+\begin{equation}
+  S(T) = \frac{\lambda}{1 + \lambda T}\left(T - \frac{1 - e^{-\mu T}}{\mu}\right).
+  \label{eq:stale}
+\end{equation}
+
+\section{The Best Lifetime}
+Let a miss cost $c$ and an old answer cost one. \deleted{The total cost is convex in $T$, so the minimum is unique.}
+\revised{The total cost $c\,M(T) + S(T)$ has a single minimum, since its derivative changes sign once.} Setting the
+derivative to zero leads to
+\begin{equation}
+  \left(\frac{1}{\lambda} + T\right)\left(1 - e^{-\mu T}\right) - T + \frac{1 - e^{-\mu T}}{\mu} = \frac{c}{\lambda},
+  \label{eq:best}
+\end{equation}
+whose left side grows with $T$. A higher cost of a miss therefore always leads to a longer lifetime.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}
+    \begin{axis}[width=\columnwidth, height=5.4cm, xlabel={Lifetime $T$ (s)}, ylabel={Share of requests},
+      xmin=0, xmax=60, ymin=0, ymax=1, grid=major, grid style={gray!20}, legend pos=north east,
+      legend style={draw=none, font=\footnotesize}, samples=120, domain=0:60, thick]
+      \addplot[blue!70!black] {1/(1+0.5*x)};
+      \addplot[orange!90!black] {0.5/(1+0.5*x)*(x-(1-exp(-0.02*x))/0.02)};
+      \legend{misses, old answers}
+    \end{axis}
+  \end{tikzpicture}
+  \caption{Misses fall quickly with the lifetime, while old answers rise slowly ($\lambda = 0.5$/s, $\mu = 0.02$/s).}
+  \label{fig:shares}
+\end{figure}
+
+Fig.~\ref{fig:shares} shows both shares for a popular item that changes about once a minute. \deleted{The curves cross
+at the optimum.} \revised{The crossing of the curves is not the optimum in general: it moves with neither the cost of a
+miss nor that of an old answer.}
+
+\section{Discussion}
+Real requests come in bursts, which the Poisson model leaves out. Bursts raise the share of requests that are answered
+from the cache, because most requests of a burst follow its first one closely. \revised{Equation~\eqref{eq:best} then
+gives a lifetime that is longer than needed, which errs on the side of a lower load.}
+
+The model also treats all old answers alike. A service that can tell a harmless change from a harmful one could keep
+the cost of an old answer per item, and solve \eqref{eq:best} for each of them.
+
+\section{Conclusion}
+The lifetime of a cached answer need not be a guess. Two rates and one cost determine it, and a short program can keep
+it up to date while the rates change.
+\end{document}
