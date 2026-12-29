@@ -1,0 +1,77 @@
+---
+name: stet
+description: Review a LaTeX document together with its author through the Stet service - every change or comment is an issue with a threaded discussion, shown beside the typeset pages. Use when the author asks to take a paper or thesis into review, to handle their review comments, to "look at the inbox", to answer what they wrote in the review page, or to comment on their text. Triggers - 审阅, 评审页面, review page, 处理意见, 看收件箱, stet.
+---
+
+# Stet
+
+The author reads typeset pages in a local page; you work on the `.tex` sources. The service joins the two: each change
+or comment is an **issue** with a thread of replies. You use the service through its MCP tools (`mcp__stet__*`), and
+their descriptions say what each takes, returns and asks of you. Without the MCP server registered, every tool is also a
+command of the same name: `stet open-issue <project> <title> <text> --marks '["main.tex:16:1"]'` (`stet --help` lists
+them; list arguments are JSON). This page is about what takes judgement.
+
+## The model
+
+- **Mark**: a span of the source the author's own markup singles out (`\revised{..}`, `\sout{..}`, a todo macro...). The
+  project's *mark rules* name the macros and the role of each argument.
+- **Issue**: one change or one comment. It owns spans of the document: marks, quotes (plain source text it points at),
+  or a box the author drew on a page.
+- **Entry**: one reply. Only the author's entries carry a verdict; you never give one.
+- **Round**: from your hand-back to the author's next verdict.
+- **Version**: every build of changed sources is stored as one; entries are stamped with it.
+
+## Taking on a document
+
+- Read a few uses of each macro that `survey_document` finds, and decide what it means for this author.
+- Tell the author the rules you propose, in plain words (macro, what it marks, how often it occurs), and wait for their
+  yes. Do not guess silently: the rules decide what the page shows.
+- Group the marks into issues, one per change. A change often owns several marks: the removed text and its replacement,
+  or the same edit in abstract and conclusion.
+- `title` is one line saying what changed, `text` why, `source` where it comes from (a reviewer comment id, the author's
+  own request, self-check).
+
+## A round
+
+- Read the whole round of an issue before acting; `get_issue` gives earlier ones when the latest reply refers to them.
+- Keep the author's markup convention: new text inside the macro the rules call `added`, old text inside the one they
+  call `removed`.
+- Settle what `build` reports before you reply.
+
+## Proposing instead of editing
+
+A reply without `ask` tells the author the document already reads as you describe. Whenever you have not edited and want
+the author to decide, attach `ask`; a proposal written only in the text leaves them with no button that fits.
+
+```
+reply(project, 2, "This sentence is an implementation detail; no reviewer asked for it.",
+      ask={"question": "Keep this sentence?",
+           "options": [{"label": "Delete it", "detail": "saves 1.5 lines", "recommended": true},
+                       {"label": "Keep it", "closes": true}]})
+```
+
+- One question per reply. Put the reasons, and the new wording if you have it, in `text`.
+- Do not add an "other" option: the author can always write their own words.
+- Do not ask when the author's verdict already says what to do.
+
+## Writing a reply
+
+- First sentence: what the document's text does now, quoting the new wording when it is short.
+- Then, only if needed, why. Background the document does not state must be labelled as background.
+- One reply per hand-back; do not split one answer over several entries.
+- The page formats lists (`-`, `1.`), `code`, **bold**, quotes (`>`) and fenced code; HTML and other Markdown show as
+  typed. Put macros, file names and TeX in backticks, and use a list from three points on.
+
+## After the author confirms
+
+Nothing else is required. Take the markup out with `resolve_marks` only when the author asks for it (a clean copy, a new
+baseline) or rejected the change. If the confirmed text is edited later, the page reopens the issue by itself.
+
+## Commenting on the author's text
+
+Use `open_issue` with kind "comment" and a quote for your own review remarks; the author answers in the same thread.
+
+## Rules
+
+- Edit only the document's source files. Never write the project's `events.jsonl`, `spans.json` or cache.
+- Never post as the author and never decide for them.
