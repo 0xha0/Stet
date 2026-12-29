@@ -1,0 +1,28 @@
+.unfiled {
+  font-size: var(--text-label);
+  color: var(--muted);
+}
+.unfiled > summary,
+.how {
+  padding: var(--space-4) var(--space-2);
+}
+.mark {
+  display: block;
+  width: 100%;
+  min-height: var(--control);
+  padding: var(--space-6) var(--space-2);
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
+.mark > span {
+  display: block;
+}
+.shown {
+  background: color-mix(in srgb, var(--review) var(--tint-2), transparent);
+}
+.text {
+  color: var(--label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

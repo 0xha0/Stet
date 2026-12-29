@@ -1,0 +1,130 @@
+/* The plain HTML elements. They lie in a layer below every part, so a part never has to outdo them. */
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  body {
+    margin: 0;
+    font:
+      var(--text-body) / 1.6 -apple-system,
+      BlinkMacSystemFont,
+      "PingFang SC",
+      "Helvetica Neue",
+      sans-serif;
+    color: var(--label);
+    background: var(--bg);
+    scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
+    accent-color: var(--fill);
+    caret-color: var(--review);
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--review) 28%, transparent);
+  }
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+  :focus-visible {
+    outline: 2px solid var(--review);
+    outline-offset: 2px;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+  button,
+  summary,
+  select {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    scroll-margin-bottom: var(--covered, 0px);
+  }
+
+  /* a button has no looks of its own, only the way it goes down */
+  button {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transition:
+      background-color var(--time-quick),
+      border-color var(--time-quick),
+      color var(--time-quick),
+      opacity var(--time-quick),
+      transform var(--time-short) var(--ease-out);
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.96);
+    transition-duration: var(--time-press);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  button[aria-busy="true"] {
+    opacity: 0.6;
+    cursor: progress;
+  }
+
+  details > summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  details > summary::-webkit-details-marker {
+    display: none;
+  }
+  details > summary::before {
+    content: "";
+    display: inline-block;
+    width: 5px;
+    height: 5px; /* fixed: a chevron, not a control */
+    margin: 0 var(--space-8) var(--space-2) var(--space-2);
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(-45deg);
+    transition: transform var(--time-short) var(--ease-out);
+  }
+  details[open] > summary::before {
+    transform: rotate(45deg) translate(-1px, -1px);
+  }
+
+  /* TeX source, diffs and what a build printed */
+  pre {
+    margin: var(--space-6) 0;
+    padding: var(--space-8) var(--space-10);
+    border-radius: var(--radius-control);
+    font: var(--text-label) / 1.55 var(--mono);
+    color: var(--label);
+    background: color-mix(in srgb, var(--muted) 9%, var(--field));
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  code {
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-mark);
+    font: 0.9em var(--mono); /* fixed: beside the text around */
+    background: color-mix(in srgb, var(--muted) 14%, transparent);
+  }
+  kbd {
+    padding: 0 var(--space-4);
+    border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+    border-radius: var(--radius-mark);
+    font: inherit;
+    font-size: var(--text-number);
+    line-height: 1.4;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-property: background-color, border-color, color, opacity !important;
+    }
+  }
+}

@@ -1,0 +1,67 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: var(--control-touch);
+  padding: var(--space-6) var(--space-14);
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  white-space: nowrap;
+}
+.back {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-left: calc(-1 * var(--space-6));
+  padding: var(--space-4) var(--space-8) var(--space-4) var(--space-4);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  text-decoration: none;
+  transition:
+    background-color var(--time-quick),
+    color var(--time-quick);
+}
+.back:hover {
+  color: var(--label);
+  background: var(--hover);
+}
+.title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+.title,
+.version {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.version {
+  flex: 1 1 0;
+  font-size: var(--text-label);
+  color: var(--muted);
+}
+.stale {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-label);
+  color: var(--hold);
+}
+/* on a light page there is nothing to choose: the pages are as printed */
+@media (prefers-color-scheme: light) {
+  .paper {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .version,
+  .why {
+    display: none;
+  }
+  .title {
+    flex: 1 1 0;
+  }
+}

@@ -1,0 +1,35 @@
+.filter {
+  margin: var(--space-12) var(--space-12) 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-label);
+  min-height: var(--control);
+  margin: var(--space-8) var(--space-12) 0;
+}
+.place {
+  flex: 1 0 auto;
+  margin-left: var(--space-4);
+}
+.toast {
+  min-width: 0;
+}
+.search {
+  margin: var(--space-8) var(--space-12) 0;
+}
+/* no keyboard, no shortcuts */
+@media (hover: none) and (pointer: coarse) {
+  .help {
+    display: none;
+  }
+  .find {
+    margin-left: auto;
+  }
+}
+@media (max-width: 640px) {
+  .yields {
+    display: none;
+  }
+}

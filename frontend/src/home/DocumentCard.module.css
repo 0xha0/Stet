@@ -1,0 +1,98 @@
+/* a document is known by its first page */
+.card {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: var(--space-20);
+  align-items: center;
+  padding: var(--space-16) var(--space-20) var(--space-16) var(--space-16);
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: var(--radius-dialog);
+  color: inherit;
+  background: var(--card);
+  text-decoration: none;
+  transition:
+    border-color var(--time-quick),
+    background-color var(--time-quick);
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--review) 55%, var(--line));
+}
+.card:active {
+  background: color-mix(in srgb, var(--review) 5%, var(--card));
+}
+.sheet {
+  border-radius: var(--radius-sheet);
+  background: var(--paper);
+  box-shadow: var(--shadow-paper);
+  overflow: hidden;
+  transition: transform var(--time-long) var(--ease-out);
+}
+.sheet img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: var(--print);
+}
+@media (prefers-color-scheme: dark) {
+  .sheet {
+    box-shadow: 0 0 0 1px var(--line);
+  }
+}
+@media (hover: hover) {
+  .card:hover .sheet {
+    transform: translateY(-3px);
+  }
+}
+.card:active .sheet {
+  transform: translateY(0);
+}
+.name {
+  font-size: var(--text-heading);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.path,
+.when {
+  font-size: var(--text-label);
+  color: var(--muted);
+}
+/* a long path loses its head, not the folder name at its end */
+.path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-14);
+  margin-top: var(--space-8);
+  font-size: var(--text-note);
+  font-variant-numeric: tabular-nums;
+}
+.counts [data-turn] {
+  color: var(--s);
+}
+.counts [data-turn="user"] {
+  margin-left: calc(-1 * var(--space-8));
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--s) 13%, transparent);
+}
+.go {
+  color: var(--muted);
+}
+@media (max-width: 520px) {
+  .card {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: var(--space-14);
+    padding: var(--space-12);
+  }
+  .go {
+    display: none;
+  }
+}

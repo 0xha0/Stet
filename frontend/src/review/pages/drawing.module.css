@@ -1,0 +1,29 @@
+/* the box as it is drawn, and while it is on its way */
+.draw {
+  position: absolute;
+  border: 1.5px solid var(--box);
+  border-radius: var(--radius-mark);
+  background: color-mix(in srgb, var(--box) 14%, transparent);
+  pointer-events: none;
+}
+.sent {
+  animation: sent var(--time-turn) ease-in-out infinite;
+}
+@keyframes sent {
+  50% {
+    opacity: 0.45;
+  }
+}
+/* the first of two taps */
+.corner {
+  width: 16px;
+  height: 16px; /* fixed: a point, not a control */
+  margin: calc(-1 * var(--space-8));
+  border-radius: var(--radius-round);
+  background: color-mix(in srgb, var(--box) 55%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sent {
+    animation: none;
+  }
+}

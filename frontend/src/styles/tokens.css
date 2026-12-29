@@ -1,0 +1,145 @@
+/* Every colour, size, corner, shadow and duration of the pages. DESIGN.md says what each is for.
+   Text colours are checked at 4.5:1 or more on every surface they sit on, in both schemes. */
+:root,
+[data-printed] {
+  --paper: #fff;
+  --desk: #e6e6eb;
+  --bg: #f5f5f7;
+  --card: #fff;
+  --field: #fff;
+  --seg: #fff;
+  --label: #1c1c1e;
+  --muted: #5f5f64;
+  --line: #d1d1d6;
+  --review: #005bc0;
+  --working: #5f5f64;
+  --hold: #7d4e00;
+  --closed: #17692f;
+  --fix: #c4271c;
+  --fill: #0071ec;
+  --on-fill: #fff;
+  --inverse: #2c2c2e;
+  --on-inverse: #f5f5f7;
+  --on-inverse-link: #8ec8ff;
+  --scrim: rgb(0 0 0 / 0.32);
+  --tint: 6%;
+  --tint-2: 10%;
+  --added: #2563eb;
+  --removed: #dc2626;
+  --note: #d97706;
+  --quote: #7c3aed;
+  --box: #059669;
+  --blend: multiply;
+  --wash: 16%;
+  --current: #ffd60a;
+  --current-hot: 28%;
+  --current-open: 55%;
+  --fade: 60%;
+  --print: none;
+  --photo: none;
+  --hover: color-mix(in srgb, var(--muted) 12%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1f1f1f;
+    --desk: #121214;
+    --bg: #1c1c1e;
+    --card: #2c2c2e;
+    --field: #1c1c1e;
+    --seg: #636366;
+    --label: #f5f5f7;
+    --muted: #b4b4b9;
+    --line: #48484a;
+    --review: #6cb8ff;
+    --working: #b4b4b9;
+    --hold: #ffb340;
+    --closed: #4ad968;
+    --fix: #ff8f87;
+    --fill: #0974df;
+    --inverse: #48484a;
+    --tint: 7%;
+    --tint-2: 13%;
+    --added: #6ea0ff;
+    --removed: #ff7a70;
+    --note: #f0a040;
+    --quote: #b18cff;
+    --box: #34c795;
+    --blend: screen;
+    --wash: 20%;
+    --current-hot: 18%;
+    --current-open: 34%;
+    --print: invert(0.88) hue-rotate(180deg);
+    --photo: block;
+  }
+}
+
+:root {
+  color-scheme: light dark;
+  /* text, from the number on a badge to the heading of the home page */
+  --text-number: 0.6875rem;
+  --text-label: 0.75rem;
+  --text-note: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-title: 0.9375rem;
+  --text-heading: 1rem;
+  --text-display: 1.625rem;
+  --mono: ui-monospace, Menlo, monospace;
+  /* an icon is as large as the text beside it; one that stands alone has a size of its own */
+  --icon: 1.125rem;
+  /* paddings, margins and gaps; the name is the size in pixels */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-14: 14px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-28: 28px;
+  --space-48: 48px;
+  /* corners grow with the size of the thing */
+  --radius-sheet: 2px;
+  --radius-mark: 4px;
+  --radius-control: 8px;
+  --radius-field: 10px;
+  --radius-card: 12px;
+  --radius-dialog: 14px;
+  --radius-round: 999px;
+  /* heights of what is pressed or typed into */
+  --badge: 20px;
+  --control-small: 24px;
+  --control: 28px;
+  --control-medium: 32px;
+  --control-compact: 36px;
+  --control-large: 40px;
+  --control-touch: 44px;
+  --shadow-paper: 0 1px 2px rgb(0 0 0 / 0.12), 0 6px 20px rgb(0 0 0 / 0.1);
+  --shadow-raised: 0 1px 4px rgb(0 0 0 / 0.14);
+  --shadow-floating: 0 2px 10px rgb(0 0 0 / 0.16);
+  --shadow-dialog: 0 0 0 1px var(--line), 0 24px 64px rgb(0 0 0 / 0.3);
+  --ring: 0 0 0 3px color-mix(in srgb, var(--review) 22%, transparent);
+  /* a press, a change of colour, something small that moves, something large, something to be noticed;
+     what runs until it is done */
+  --time-press: 60ms;
+  --time-quick: 120ms;
+  --time-short: 180ms;
+  --time-long: 260ms;
+  --time-show: 400ms;
+  --time-turn: 900ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* where an issue stands, as a colour; everything inside the element is mixed from it */
+[data-turn="user"] {
+  --s: var(--review);
+}
+[data-turn="agent"] {
+  --s: var(--working);
+}
+[data-turn="hold"] {
+  --s: var(--hold);
+}
+[data-turn="closed"] {
+  --s: var(--closed);
+}

@@ -1,0 +1,45 @@
+.rich > * {
+  margin: 0;
+}
+.rich > * + * {
+  margin-top: var(--space-8);
+}
+.rich p {
+  white-space: pre-wrap;
+}
+.rich .heading {
+  font-weight: 600;
+}
+.rich ul,
+.rich ol {
+  padding-left: var(--space-20);
+}
+.rich li + li {
+  margin-top: var(--space-4);
+}
+.rich li > * {
+  margin: 0;
+}
+.rich li > * + * {
+  margin-top: var(--space-4);
+}
+.rich li::marker {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.rich blockquote {
+  padding-left: var(--space-12);
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+.rich blockquote > * {
+  margin: 0;
+}
+.rich blockquote > * + * {
+  margin-top: var(--space-8);
+}
+.rich pre {
+  overflow-x: auto;
+  white-space: pre;
+  word-break: normal;
+}

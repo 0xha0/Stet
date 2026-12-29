@@ -1,0 +1,65 @@
+.reply {
+  padding: var(--space-10) var(--space-14) var(--space-12);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px);
+  background: var(--card);
+}
+.closed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  font-size: var(--text-label);
+  color: var(--muted);
+}
+.options {
+  max-height: calc(64cqh - 110px); /* fixed: what the field and the buttons below need */
+  margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-4);
+}
+.text {
+  max-height: 30cqh;
+}
+.refused {
+  margin-top: var(--space-4);
+  font-size: var(--text-label);
+  color: var(--fix);
+}
+.refused:empty {
+  display: none;
+}
+.verdicts {
+  margin-top: var(--space-8);
+}
+.foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: var(--space-6);
+  font-size: var(--text-label);
+  color: var(--muted);
+}
+/* a low list keeps its room for the thread: the reply box starts as one row and grows once the author writes */
+@container (max-height: 420px) {
+  .options {
+    max-height: calc(72cqh - 66px); /* fixed: the field and the buttons take one row there */
+  }
+  .small {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-8);
+  }
+  .small > :is(.options, .refused, .foot) {
+    flex: 1 0 100%;
+    margin-block: 0;
+  }
+  .small > .text {
+    flex: 1 1 120px;
+    min-width: 0;
+  }
+  .small > .verdicts {
+    flex: none;
+    margin-top: 0;
+  }
+}

@@ -1,0 +1,14 @@
+.add {
+  color: var(--closed);
+}
+.del {
+  color: var(--fix);
+}
+.hunk {
+  color: var(--muted);
+}
+.part {
+  border-radius: var(--radius-mark);
+  color: inherit;
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}

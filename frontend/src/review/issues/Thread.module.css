@@ -1,0 +1,17 @@
+/* the replies are strung on a line */
+.thread {
+  position: relative;
+}
+.thread::before {
+  content: "";
+  position: absolute;
+  left: 19px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+}
+.place {
+  position: relative;
+  margin-bottom: var(--space-12);
+}

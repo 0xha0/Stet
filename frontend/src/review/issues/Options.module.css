@@ -1,0 +1,85 @@
+.options {
+  max-height: inherit;
+  padding: var(--space-4);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.question {
+  margin-bottom: var(--space-8);
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  width: 100%;
+  min-height: var(--control-large);
+  margin-bottom: var(--space-6);
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--card);
+  text-align: left;
+}
+.option:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.option:hover {
+  border-color: var(--review);
+  background: color-mix(in srgb, var(--review) 6%, var(--card));
+}
+.best {
+  border-color: color-mix(in srgb, var(--review) 55%, var(--card));
+  background: color-mix(in srgb, var(--review) var(--tint-2), var(--card));
+}
+.best:hover {
+  background: color-mix(in srgb, var(--review) calc(var(--tint-2) + 6%), var(--card));
+}
+.number {
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+.label {
+  flex: 1;
+  font-weight: 500;
+}
+.detail {
+  color: var(--muted);
+  font-size: var(--text-label);
+  text-align: right;
+}
+/* in a low list the options stand side by side; only they scroll if they are long */
+@container (max-height: 420px) {
+  .options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: var(--space-6);
+  }
+  .question {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .option {
+    flex-wrap: wrap;
+    gap: 0 var(--space-8);
+    min-height: var(--control-compact);
+    margin: 0;
+    padding: var(--space-4) var(--space-10);
+  }
+  .label {
+    flex: 1 0 0;
+    line-height: 1.3;
+  }
+  .detail {
+    flex: 1 0 100%;
+    line-height: 1.3;
+    text-align: left;
+  }
+}
+@media (pointer: coarse) {
+  .option {
+    min-height: var(--control-touch);
+  }
+}

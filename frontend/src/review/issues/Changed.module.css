@@ -1,0 +1,9 @@
+.changed {
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-field);
+  font-size: var(--text-label);
+  background: color-mix(in srgb, var(--review) var(--tint-2), var(--card));
+}
+.changed b {
+  color: var(--review);
+}

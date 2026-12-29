@@ -1,0 +1,25 @@
+.list {
+  position: relative;
+  height: 100%;
+  padding: var(--space-2) var(--space-12) 0;
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scroll-padding-top: 80px;
+  container-type: size;
+}
+/* room to bring the last issue to the top */
+.list::after {
+  content: "";
+  display: block;
+  height: 50vh;
+}
+.tip:not(:empty) {
+  margin-bottom: var(--space-10);
+}
+.list > article {
+  margin-bottom: var(--space-8);
+}
+.unfiled {
+  margin-top: var(--space-16);
+}

@@ -1,0 +1,27 @@
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.3;
+}
+.count {
+  font-size: var(--text-title);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--s, inherit);
+}
+.none .count {
+  color: inherit;
+}
+.name {
+  font-size: var(--text-number);
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+/* the thumb of the chosen one is too light for the colours there */
+@media (prefers-color-scheme: dark) {
+  .on .count {
+    color: inherit;
+  }
+}

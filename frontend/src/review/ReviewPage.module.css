@@ -1,0 +1,38 @@
+.page {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+.page > :not(.main) {
+  flex: none;
+}
+.main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.pages {
+  flex: 0 1 var(--split);
+  min-width: 160px;
+  background: var(--desk);
+}
+.issues {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 264px;
+}
+/* too narrow for two columns: the pages go above the list, and the divider turns */
+@media (max-width: 640px) {
+  .main {
+    flex-direction: column;
+  }
+  .pages {
+    flex-basis: var(--split-v);
+    min-width: 0;
+    min-height: 120px; /* fixed: a few lines of a page stay readable */
+  }
+  .issues {
+    min-width: 0;
+    min-height: 200px; /* fixed: the tools and one card stay in view */
+  }
+}

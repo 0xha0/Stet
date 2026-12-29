@@ -1,0 +1,32 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  // the two files left out are made by scripts/make_contract.py
+  "files": {
+    "includes": ["src/**", "scripts/**", "*.ts", "*.json", "!src/review/contract.json", "!src/shared/shapes.ts"]
+  },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
+  "linter": {
+    "domains": { "react": "recommended", "test": "recommended" },
+    "rules": {
+      "style": {
+        "useSingleVarDeclarator": "error",
+        // refs and handles are set as long as the page stands
+        "noNonNullAssertion": "off",
+        // a part has its own style file, in which the order follows the parts of the element
+        "noDescendingSpecificity": "off"
+      },
+      "complexity": {
+        // hidden elements, and people who asked for less motion, come before every other rule
+        "noImportantStyles": "off"
+      },
+      "suspicious": {
+        // rectangles, lines and paragraphs have no identity but their place, and no state
+        "noArrayIndexKey": "off"
+      },
+      "a11y": {
+        // the elements it proposes bring a look and a behaviour of their own
+        "useSemanticElements": "off"
+      }
+    }
+  }
+}

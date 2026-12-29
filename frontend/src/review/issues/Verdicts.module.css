@@ -1,0 +1,10 @@
+.verdicts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+/* putting aside stands apart from answering */
+.aside {
+  display: flex;
+  margin-left: auto;
+}

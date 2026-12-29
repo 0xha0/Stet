@@ -1,0 +1,44 @@
+/* in the row above the list, where it covers no issue and moves nothing */
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  min-height: var(--control);
+  padding: 0 var(--space-4) 0 var(--space-12);
+  border-radius: var(--radius-control);
+  font-size: var(--text-label);
+  color: var(--on-inverse);
+  background: var(--inverse);
+  white-space: nowrap;
+  transition:
+    opacity var(--time-short) var(--ease-out),
+    transform var(--time-short) var(--ease-out),
+    display var(--time-short) allow-discrete;
+}
+.toast[hidden] {
+  opacity: 0;
+  transform: translateY(4px);
+  transition-duration: var(--time-quick);
+}
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.toast span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toast button {
+  flex: none;
+  min-height: var(--control-small);
+  padding: 0 var(--space-8);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  color: var(--on-inverse-link);
+}
+.toast button:hover {
+  background: color-mix(in srgb, var(--on-inverse) 10%, transparent);
+}

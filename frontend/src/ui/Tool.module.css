@@ -1,0 +1,72 @@
+.tool {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--control-medium);
+  height: var(--control-medium);
+  border-radius: var(--radius-control);
+  font-size: var(--icon);
+  color: var(--muted);
+}
+.tool:hover,
+.tool[aria-expanded="true"] {
+  color: var(--label);
+  background: var(--hover);
+}
+.tool[aria-pressed="true"] {
+  color: var(--review);
+}
+.framed {
+  flex-shrink: 1;
+  height: var(--control);
+  border: 1px solid var(--line);
+  font-size: var(--text-body);
+  color: var(--label);
+  background: var(--card);
+}
+.framed:hover {
+  border-color: var(--muted);
+  background: var(--card);
+}
+.mode[aria-pressed="true"] {
+  color: var(--on-fill);
+  background: var(--fill);
+}
+.word {
+  width: auto;
+  min-width: var(--control-touch);
+  padding: 0 var(--space-4);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+/* the list of choices opens over the whole icon */
+.tool select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-size: var(--text-body);
+  color: var(--label);
+  opacity: 0;
+  cursor: pointer;
+}
+.tool:has(select:focus-visible) {
+  outline: 2px solid var(--review);
+  outline-offset: 1px;
+}
+@media (pointer: coarse) {
+  .compact {
+    width: var(--control-large);
+    height: var(--control-compact);
+  }
+}
+@media (any-pointer: coarse) {
+  .large {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .large.word {
+    width: auto;
+  }
+}

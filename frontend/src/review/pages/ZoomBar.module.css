@@ -1,0 +1,19 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  background: var(--card);
+  box-shadow: var(--shadow-raised);
+}
+/* a mouse draws without it */
+.arm {
+  display: none;
+}
+@media (any-pointer: coarse) {
+  .arm {
+    display: block;
+  }
+}

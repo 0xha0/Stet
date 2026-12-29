@@ -1,0 +1,74 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-height: var(--control);
+  padding: var(--space-2) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  color: var(--label);
+  background: var(--card);
+  white-space: nowrap;
+}
+.button:hover {
+  border-color: var(--muted);
+}
+.large {
+  min-height: var(--control-medium);
+  padding: var(--space-4) var(--space-16);
+  font-weight: 500;
+}
+.primary {
+  color: var(--on-fill);
+  border-color: var(--fill);
+  background: var(--fill);
+}
+.primary:hover {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--fill) 88%, #000);
+}
+.subtle {
+  border-color: transparent;
+  font-weight: 400;
+  color: var(--muted);
+  background: none;
+}
+.subtle:hover {
+  border-color: transparent;
+  color: var(--label);
+  background: var(--hover);
+}
+.done {
+  color: var(--closed);
+}
+.done,
+.done:hover {
+  border-color: color-mix(in srgb, var(--closed) 45%, transparent);
+}
+/* a word that does something */
+.quiet {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  color: var(--review);
+  background: none;
+  font-size: var(--text-label);
+}
+.quiet:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (pointer: coarse) {
+  .finger {
+    min-height: var(--control-large);
+  }
+  .quiet {
+    position: relative;
+  }
+  .quiet::after {
+    content: "";
+    position: absolute;
+    inset: -10px -6px;
+  }
+}

@@ -1,0 +1,41 @@
+/* as large as the text around it, and in its colour */
+.icon {
+  flex: none;
+  display: block;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.thin {
+  stroke-width: 1.3;
+}
+.bold {
+  stroke-width: 2;
+}
+/* a sign that is drawn before the author's eyes */
+.quick path {
+  animation: draw var(--time-long) var(--ease-out);
+}
+.slow path {
+  animation: draw var(--time-show) var(--ease-out);
+}
+@keyframes draw {
+  from {
+    stroke-dasharray: 20;
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dasharray: 20;
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .quick path,
+  .slow path {
+    animation: none;
+  }
+}

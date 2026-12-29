@@ -1,0 +1,24 @@
+.open {
+  padding: var(--space-12) var(--space-14) 0;
+}
+/* what the keyboard reaches above does not stop behind the reply box */
+.above {
+  --covered: 140px;
+}
+.source:not(:empty) {
+  margin-bottom: var(--space-8);
+}
+/* the reply box stays at the bottom of the view while the thread scrolls behind it */
+.reply {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--space-14));
+}
+/* floats above the reply box, which it must not move under the author's hands */
+.sign {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--space-8));
+  translate: -50% 0;
+}

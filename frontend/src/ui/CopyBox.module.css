@@ -1,0 +1,33 @@
+/* text to hand to the assistant: copied by the button, marked as if by a highlighter when it is */
+.box {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  color: var(--label);
+  background: var(--field);
+}
+.box pre {
+  margin: 0;
+  padding: var(--space-10) 92px var(--space-10) var(--space-12); /* fixed: room for the button in every language */
+  font: inherit;
+  font-size: var(--text-note);
+  overflow-wrap: anywhere;
+  word-break: normal;
+  background: none;
+}
+.code pre {
+  font: var(--text-label) / 1.6 var(--mono);
+}
+.box pre span {
+  background: linear-gradient(color-mix(in srgb, var(--review) 20%, transparent) 0 0) no-repeat 0 0 / 0% 100%;
+}
+.done pre span {
+  background-size: 100% 100%;
+  transition: background-size var(--time-show) var(--ease-out);
+}
+.corner {
+  position: absolute;
+  top: var(--space-6);
+  right: var(--space-6);
+  font-size: var(--text-label);
+}

@@ -1,0 +1,54 @@
+/* a line of one pixel that is taken hold of from 4 pixels around */
+.split {
+  position: relative;
+  flex: none;
+  z-index: 1;
+  width: 9px;
+  margin: 0 calc(-1 * var(--space-4));
+  cursor: col-resize;
+  touch-action: none;
+}
+.split::after {
+  content: "";
+  position: absolute;
+  inset: 0 4px;
+  background: var(--line);
+  transition: background-color var(--time-quick);
+}
+.split::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: var(--control-compact);
+  border-radius: var(--radius-mark);
+  background: var(--muted);
+  transform: translate(-50%, -50%);
+  opacity: 0.55;
+  transition:
+    opacity var(--time-quick),
+    background-color var(--time-quick);
+}
+.split:is(:hover, :focus-visible, .dragged)::after,
+.split:is(:hover, .dragged)::before {
+  background: var(--review);
+  opacity: 1;
+}
+.split:focus-visible {
+  outline: none;
+}
+.stacked {
+  width: auto;
+  height: 9px; /* fixed: the line and 4 pixels on both sides */
+  margin: calc(-1 * var(--space-4)) 0;
+  cursor: row-resize;
+}
+.stacked::after {
+  inset: 4px 0;
+}
+.stacked::before {
+  width: var(--control-compact);
+  height: 5px; /* fixed: a grip, not a control */
+}

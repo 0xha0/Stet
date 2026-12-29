@@ -1,0 +1,50 @@
+.field {
+  display: block;
+  width: 100%;
+  padding: var(--space-8) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-field);
+  color: var(--label);
+  background: var(--field);
+  transition:
+    border-color var(--time-quick),
+    box-shadow var(--time-quick);
+}
+.field:focus {
+  outline: none;
+  border-color: var(--review);
+  box-shadow: var(--ring);
+}
+/* grows with its text, as far as what it stands in may */
+.area {
+  min-height: var(--control-large);
+  max-height: inherit;
+  field-sizing: content;
+  resize: vertical;
+}
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+}
+.search > :first-child {
+  position: absolute;
+  left: var(--space-10);
+}
+.search > :last-child {
+  position: absolute;
+  right: 0;
+}
+.search .field {
+  height: var(--control-medium);
+  padding: 0 calc(var(--control-medium) + var(--space-8)) 0 var(--control-medium);
+}
+.search .field::-webkit-search-cancel-button {
+  display: none;
+}
+@media (pointer: coarse) {
+  .search .field {
+    font-size: var(--text-heading);
+  }
+}

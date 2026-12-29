@@ -1,0 +1,61 @@
+.home {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--space-48) var(--space-20) calc(2 * var(--space-48));
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+}
+.head h1 {
+  margin: 0;
+  font-size: var(--text-display);
+  line-height: 1.15;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.brand img {
+  width: var(--space-48);
+  height: var(--space-48);
+}
+.full {
+  font-size: var(--text-label);
+  color: var(--muted);
+}
+.lead {
+  margin: var(--space-16) 0 0;
+  font-size: var(--text-title);
+  color: var(--muted);
+}
+.section {
+  margin-top: calc(var(--space-28) + var(--space-16));
+}
+.section h2 {
+  margin: 0 0 var(--space-12);
+  font-size: var(--text-heading);
+  font-weight: 600;
+}
+.documents {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-10);
+}
+.failed {
+  margin-top: calc(2 * var(--space-16));
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--fix) 9%, var(--card));
+}
+@media (max-width: 520px) {
+  .home {
+    padding-top: var(--space-28);
+  }
+}

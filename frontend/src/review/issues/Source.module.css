@@ -1,0 +1,8 @@
+.source {
+  font-size: var(--text-label);
+  color: var(--muted);
+}
+.before {
+  color: var(--muted);
+  text-decoration: line-through;
+}

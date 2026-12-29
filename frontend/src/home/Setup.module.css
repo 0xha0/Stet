@@ -1,0 +1,102 @@
+.steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-28);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: grid;
+  grid-template-columns: var(--control) minmax(0, 1fr);
+  gap: 0 var(--space-14);
+}
+.sign {
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  border-radius: var(--radius-round);
+  font-size: var(--text-note);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--review);
+  background: color-mix(in srgb, var(--review) 13%, transparent);
+  transition:
+    background-color var(--time-short),
+    color var(--time-short);
+}
+.met .sign {
+  font-size: var(--icon);
+  color: var(--closed);
+  background: color-mix(in srgb, var(--closed) 16%, transparent);
+}
+.step h3 {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+.step p {
+  max-width: 44em;
+  margin: var(--space-2) 0 var(--space-10);
+  color: var(--muted);
+}
+.state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+  font-size: var(--text-label);
+  color: var(--muted);
+}
+.state::before {
+  content: "";
+  width: 7px;
+  height: 7px; /* fixed: a point, not a control */
+  border-radius: var(--radius-round);
+  background: var(--hold);
+  animation: wait calc(2 * var(--time-turn)) ease-in-out infinite;
+}
+.met .state {
+  color: var(--closed);
+}
+.met .state::before {
+  background: var(--closed);
+  animation: none;
+}
+@keyframes wait {
+  50% {
+    opacity: 0.25;
+  }
+}
+.step details {
+  margin-top: var(--space-12);
+}
+.step summary {
+  width: fit-content;
+  font-size: var(--text-note);
+  color: var(--muted);
+}
+.step summary:hover {
+  color: var(--label);
+}
+.clients {
+  max-width: 340px;
+  margin: var(--space-10) 0 var(--space-8);
+}
+.folder {
+  margin-bottom: var(--space-8);
+  font-size: var(--text-note);
+}
+.step .hint {
+  margin: var(--space-8) 0 0;
+  font-size: var(--text-label);
+}
+.step .bad {
+  color: var(--fix);
+}
+@media (prefers-reduced-motion: reduce) {
+  .state::before {
+    animation: none;
+  }
+}

@@ -1,0 +1,13 @@
+.tip {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-14);
+  border-radius: var(--radius-card);
+  font-size: var(--text-label);
+  color: var(--muted);
+  background: color-mix(in srgb, var(--box) 9%, transparent);
+}
+.tip > span {
+  flex: 1;
+}

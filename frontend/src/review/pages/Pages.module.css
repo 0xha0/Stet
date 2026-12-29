@@ -1,0 +1,47 @@
+/* the pages lie on a desk a shade below everything else; the desk scrolls, the buttons over it stay */
+.pages {
+  position: relative;
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  background: var(--desk);
+}
+.desk {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overflow-anchor: none;
+}
+/* the browser scrolls with a finger and leaves two fingers to the page; while a box is drawn it does neither */
+.pages,
+.desk {
+  touch-action: pan-x pan-y;
+}
+.desk[data-armed] {
+  touch-action: none;
+}
+/* --page is the width of a page; without it the pages fit the desk */
+.sheets {
+  --pad: var(--space-16);
+  width: max(100%, calc(var(--page, 0px) + 2 * var(--pad)));
+  padding: var(--pad) var(--pad) calc(2 * var(--space-28));
+}
+.sheets > * {
+  width: var(--page, 100%);
+  margin: 0 auto var(--space-16);
+}
+.zoom {
+  position: absolute;
+  right: var(--space-16);
+  bottom: var(--space-16);
+  max-width: calc(100% - 24px);
+}
+@media (max-width: 640px) {
+  .sheets {
+    --pad: var(--space-10);
+  }
+  .zoom {
+    right: var(--space-10);
+    bottom: var(--space-10);
+  }
+}

@@ -1,0 +1,17 @@
+.problem {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-14);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--text-note);
+  background: color-mix(in srgb, var(--fix) var(--tint-2), var(--card));
+}
+.what {
+  flex: 1;
+  min-width: 0;
+}
+.what summary {
+  font-size: var(--text-label);
+  color: var(--muted);
+}

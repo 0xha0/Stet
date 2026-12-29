@@ -1,0 +1,101 @@
+/* a closed card carries its status in its tint; the open one turns to plain paper for reading */
+.card {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--s) 20%, var(--card));
+  border-radius: var(--radius-card);
+  background: var(--card);
+  transition: border-color var(--time-quick);
+}
+.card:not(.open):is([data-hot], :hover) {
+  border-color: color-mix(in srgb, var(--s) 55%, var(--card));
+}
+.open {
+  border-color: var(--s);
+  box-shadow: 0 0 0 1px var(--s);
+}
+.head {
+  padding: var(--space-10) var(--space-14);
+  border-radius: calc(var(--radius-card) - 1px);
+  background: color-mix(in srgb, var(--s) var(--tint), var(--card));
+  cursor: pointer;
+  transition: background-color var(--time-quick);
+}
+.card:not(.open) > .head:hover {
+  background: color-mix(in srgb, var(--s) calc(var(--tint) + 4%), var(--card));
+}
+.card > .head:active {
+  background: color-mix(in srgb, var(--s) calc(var(--tint) + 9%), var(--card));
+}
+.open > .head {
+  position: sticky;
+  top: -2px;
+  z-index: 1;
+  border-bottom: 1px solid color-mix(in srgb, var(--s) 20%, var(--card));
+  border-radius: calc(var(--radius-card) - 1px) calc(var(--radius-card) - 1px) 0 0;
+}
+.head:has(button:focus-visible) {
+  outline: 2px solid var(--review);
+  outline-offset: -3px;
+}
+.head header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-10);
+}
+.number {
+  flex: none;
+  margin-top: var(--space-2);
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.title button {
+  all: unset;
+  cursor: pointer;
+}
+.card:not(.open) .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.card[data-turn="closed"]:not(.open) .title {
+  font-weight: 500;
+}
+.way {
+  margin-top: var(--space-4);
+  font-size: var(--text-note);
+  color: var(--muted);
+  transition: transform var(--time-long) var(--ease-out);
+}
+.open .way {
+  transform: rotate(180deg);
+}
+.facts {
+  margin: var(--space-2) calc(var(--text-note) + var(--space-10)) 0 calc(var(--badge) + var(--space-10));
+  font-size: var(--text-label);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.open .facts {
+  white-space: normal;
+  cursor: auto;
+}
+.status {
+  color: var(--s);
+  font-weight: 600;
+}
+/* in a low list the title scrolls away with the thread */
+@container (max-height: 420px) {
+  .open > .head {
+    position: static;
+  }
+}

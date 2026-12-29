@@ -1,0 +1,11 @@
+.steps {
+  display: flex;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.place {
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
