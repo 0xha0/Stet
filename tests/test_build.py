@@ -663,8 +663,9 @@ def test_a_build_without_an_end_is_stopped(paper, monkeypatch):
     edit(paper, "\\maketitle", "\\maketitle \\def\\again{\\again}\\again")
     with pytest.raises(BuildError, match="was stopped"):
         service.build(paper)
-    members = popen(["ps", "-A", "-o", "pgid=,comm="], stdout=subprocess.PIPE, text=True).communicate()[0]
-    assert len(started) == 1 and str(started[0].pid) not in {line.split()[0] for line in members.splitlines()}
+    listed = popen(["ps", "-A", "-o", "pgid=,stat="], stdout=subprocess.PIPE, text=True).communicate()[0]
+    running = {group for group, state in map(str.split, listed.splitlines()) if state[0] != "Z"}  # Z: it has ended
+    assert len(started) == 1 and str(started[0].pid) not in running
 
 
 def children(pid):
