@@ -1,0 +1,26 @@
+name: "📜 Galley Proof: typeset real papers"
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tex:
+    name: 📄 Build with TeX Live
+    runs-on: ubuntu-latest
+    container: texlive/texlive:latest
+    steps:
+      - name: Check out the sources
+        uses: actions/checkout@v7
+      - name: Install poppler
+        run: apt-get update && apt-get install -y --no-install-recommends poppler-utils
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+      - name: Install the locked packages
+        run: uv sync --locked
+      - name: Run the tests
+        run: uv run pytest -rs

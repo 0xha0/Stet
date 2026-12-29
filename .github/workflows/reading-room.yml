@@ -1,0 +1,32 @@
+name: "🔍 Reading Room: review in the browser"
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  pages:
+    name: 🖥️ Test and build the pages
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out the sources
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install the locked packages
+        run: npm ci
+      - name: Run the tests
+        run: npm test
+      - name: Build the pages
+        run: npm run build
