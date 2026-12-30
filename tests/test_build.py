@@ -721,6 +721,14 @@ def test_a_failed_build_names_the_files_of_the_document(paper):
     assert str(paper.cache) not in str(failure.value)
 
 
+def test_a_failed_build_says_what_a_package_said(paper):
+    said = "\\PackageError{own}{A font is missing\\MessageBreak Install it}{}"
+    (paper.source / "own.sty").write_text(f"\\ProvidesPackage{{own}}\n{said}\n", encoding="utf-8")
+    edit(paper, "\\begin{document}", "\\usepackage{own}\n\\begin{document}")
+    with pytest.raises(BuildError, match=r"own\.sty:2: Package own Error: A font is missing\n\(own\) +Install it"):
+        service.build(paper)
+
+
 # ---- what a document may do while it is typeset ----
 
 
@@ -740,13 +748,14 @@ def test_files_outside_the_folder_are_not_changed(paper):
     shared.mkdir()
     (shared / "s.tex").write_text("A \\revised{shared} text.\n", encoding="utf-8")
     (shared / "link").symlink_to(paper.source)
-    edit(paper, "\\maketitle", f"\\maketitle \\input{{{shared}/s.tex}}")
+    edit(paper, "\\maketitle", f"\\maketitle \\input{{{shared.as_posix()}/s.tex}}")
     service.build(paper)
-    edit(paper, f"{shared}/s.tex", "../shared/s.tex")
+    edit(paper, f"{shared.as_posix()}/s.tex", "../shared/s.tex")
     with pytest.raises(BuildError, match="Files above the document's folder"):
         service.build(paper)
     assert (shared / "s.tex").read_text(encoding="utf-8") == "A \\revised{shared} text.\n"
-    assert (shared / "link").readlink() == paper.source and len(list(shared.iterdir())) == 2
+    link = shared / "link"
+    assert link.is_symlink() and link.samefile(paper.source) and len(list(shared.iterdir())) == 2
 
 
 def writes(path):

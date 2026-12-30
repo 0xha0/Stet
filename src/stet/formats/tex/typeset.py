@@ -29,6 +29,8 @@ OUT = "_tr_out"
 MAX_RETRIES = 8  # each of them runs latexmk
 AHEAD = 300  # letters to look through for the text that follows a quote
 ERROR_AT = re.compile(r"^(\S.*?\.(?:tex|ltx)):(\d+):", re.M | re.I)
+# An error in the log, also one in a package, with the lines in which the package goes on: "(fontspec)  The font ..."
+ERROR = re.compile(r"^(?:! |\S.*?\.\w+:\d+:).*(?:\n\([\w-]+\) .*)*", re.M)
 RC_FILES = (".latexmkrc", "latexmkrc")
 GENERATED = {".aux", ".log", ".out", ".toc", ".lof", ".lot", ".blg", ".fls", ".fdb_latexmk", ".gz", ".synctex"}
 GENERATED |= {".xdv", ".nav", ".snm", ".bcf", ".idx", ".ind", ".ilg", ".glo", ".gls", ".trpos"}
@@ -213,11 +215,10 @@ def run_latexmk(project: Project, trusted: bool) -> str | None:
     if run.returncode == 0:
         return None
     log = work / OUT / f"{project.stem}.log"
-    lines = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.exists() else []
-    errors = [ln for ln in lines if ERROR_AT.match(ln) or ln.startswith("! ")]
+    errors = ERROR.findall(log.read_text(encoding="utf-8", errors="replace")) if log.exists() else []
     said = "\n".join(errors[:12]) or (run.stdout + run.stderr).decode("utf-8", "replace")[-1500:]
     for folder in (work, work.resolve()):
-        said = said.replace(f"{folder.as_posix()}/", "")
+        said = re.sub(re.escape(f"{folder.as_posix()}/"), "", said, flags=re.I)  # TeX Live writes c: for C:
     return said
 
 

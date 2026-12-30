@@ -25,6 +25,11 @@ def test_no_program_outlives_the_run_that_started_it(monkeypatch):
     assert time.monotonic() - began < 18
 
 
+def test_the_lines_a_program_wrote_end_the_same_everywhere():
+    run = util.run_tool([sys.executable, "-c", "import sys; sys.stdout.buffer.write(b'Input:a.tex\\r\\nLine:3\\r\\n')"])
+    assert util.printed(run) == "Input:a.tex\nLine:3\n"
+
+
 def test_a_path_stays_in_its_folder_or_not():
     assert util.inside("a/b.tex") and util.inside("a/../b.tex") and util.inside("..a.tex")
     assert not any(map(util.inside, ("../a.tex", "a/../../b.tex", "/a.tex")))

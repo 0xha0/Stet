@@ -143,7 +143,8 @@ def stop_tools() -> None:
 
 
 def printed(run: subprocess.CompletedProcess[bytes]) -> str:
-    return run.stdout.decode("utf-8", "replace")
+    """What a program wrote, in lines that end as in Python; on Windows they end in \\r\\n."""
+    return run.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
 
 
 def inside(path: str) -> bool:
