@@ -98,4 +98,4 @@ def photographs(pdf: Path, figures: list[Rect], data: Rendering) -> list[Rect]:
 def box_text(pdf: Path, data: Rendering, box: DrawnBox) -> str:
     """The text printed inside the box."""
     cmd = ["pdftotext", *crop(data, box["page"], box, 72), pdf.name, "-"]
-    return " ".join(printed(run_tool(cmd, cwd=pdf.parent)).split())[:1200]
+    return " ".join(printed(run_tool(cmd, cwd=pdf.parent)).split())

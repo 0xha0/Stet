@@ -15,6 +15,7 @@ class Tex(Format):
     survey = staticmethod(scan.survey)
     read = staticmethod(scan.read)
     marks = staticmethod(scan.scan_marks)
+    prose = staticmethod(scan.prose)
     typeset = staticmethod(latexmk.typeset)
     locate = staticmethod(latexmk.locate)
     source_span = staticmethod(scan.source_span)

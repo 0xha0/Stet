@@ -12,6 +12,7 @@ from . import config, formats, locales, service
 from .config import resolve_project
 from .errors import Refused
 from .project import Project
+from .shapes import Quoted
 
 
 def list_projects() -> list[dict[str, Any]]:
@@ -51,9 +52,12 @@ def build(project: str) -> dict:
     edits and before the replies that describe them. It reports what to settle:
     - `unassigned`: marks no issue owns yet, each with a `key`. Give a new change to `open_issue`, a further mark of an
       existing change to `link_marks`.
-    - `orphans`: a mark of an issue, or its quoted text (`macro` null), that is gone. Hand the issue the new marks with
-      `link_marks`, or the new wording with `requote`; if you deleted the text on purpose, `link_marks` with none.
-      Until then the page shows the issue as lost, and a confirmed one comes back to the author.
+    - `orphans`: a mark of an issue, or its quoted text (`macro` null), that is gone. Quoted text that was only reworded
+      is followed and not listed. Hand the issue the new marks with `link_marks`, or the place its text went to with
+      `requote`; if you deleted the text on purpose, `link_marks` with none. Until then the page shows the issue as
+      lost, and a confirmed one comes back to the author.
+    - `elsewhere`: passages you edited where no issue stands. If you edited one for an issue, `requote` that issue to
+      all the places it is about now, or the author looks for the change where the issue was.
     - `guessed`: marks given to an issue only because they stand where its rewritten mark stood. Check each;
       `link_marks` corrects a wrong one.
     - `unplaced`: issues shown without a place, because TeX could not carry theirs: it lies in \\cite{..}, a listing or
@@ -124,11 +128,13 @@ def link_marks(project: str, issue: int, marks: list[str]) -> dict:
     return {"issue": issue, "linked": len(marks)}
 
 
-def requote(project: str, issue: int, file: str, quote: str) -> dict:
-    """Point an issue at a span of source text that stands in `file` exactly once, in place of a text that was
-    reworded or has no place on the pages."""
-    service.requote(resolve_project(project), issue, file, quote)
-    return {"issue": issue}
+def requote(project: str, issue: int, places: list[Quoted]) -> dict:
+    """Point an issue at the text it is about now, in place of the text it was opened on: `places` = one or more of
+    {"file", "quote"}, each quote standing in its file exactly once; a quote may run over several paragraphs. Needed
+    when your edit for the issue is not, or not only, where the issue stands: in another section, or in several places.
+    Name every place, also the old one if it still counts. Call it after the edit and before `build`, to save one."""
+    service.requote(resolve_project(project), issue, places)
+    return {"issue": issue, "places": len(places)}
 
 
 def resolve_marks(project: str, issue: int, keep: str) -> dict:

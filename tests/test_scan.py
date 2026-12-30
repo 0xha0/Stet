@@ -4,12 +4,13 @@ import pytest
 
 from conftest import edit
 from stet import tools
-from stet.build import find_quote, scan_project
+from stet.build import scan_project
 from stet.config import create_project, engine_of, load_project, make_rules, register, registry, resolve_project
 from stet.errors import Refused
 from stet.formats import for_file
-from stet.formats.tex.scan import read, scan_marks, source_span, survey, whole_words
+from stet.formats.tex.scan import literal, pieces, read, scan_marks, source_span, survey, whole_parts, whole_words
 from stet.marks import resolve, splice
+from stet.passages import find
 from stet.shapes import Span
 
 RULES = make_rules(
@@ -129,20 +130,19 @@ def test_each_document_has_one_project_and_a_name_of_its_own(tmp_path):
 
 
 def test_a_quote_is_the_occurrence_nearest_to_where_it_was():
-    texts = {"main.tex": "same words\n\n\n\nsame\nwords\n\n\n\n\n\nsame\n\nwords\nsame words"}
+    text = "same words\n\n\n\nsame\nwords\n\n\n\n\n\nsame\n\nwords\nsame words"
     row: Span = {"issue": 1, "file": "main.tex", "macro": None, "text": "same words"}
-    starts = [found[1] for line in (1, 4, 11, 40) if (found := find_quote(texts, {**row, "line": line}))]
-    text = texts["main.tex"]
+    starts = [find(text, {**row, "line": line}, None)[1][0] for line in (1, 4, 11, 40)]
     last = text.rindex("same words")
     assert starts == [0, text.index("same\nwords"), last, last]  # a blank line parts two paragraphs
-    assert find_quote(texts, {**row, "text": "other words"}) is None
+    assert find(text, {**row, "text": "other words"}, None)[0].get("gone")
 
 
 def test_a_long_quote_whose_end_was_changed_is_found_missing_at_once():
     words = " ".join(f"word{i}" for i in range(400))
     row: Span = {"issue": 1, "file": "main.tex", "macro": None, "text": f"{words} then"}
     began = time.monotonic()
-    assert find_quote({"main.tex": f"{words} now"}, row) is None
+    assert find(f"{words} now", row, None)[0].get("gone")
     assert time.monotonic() - began < 2
 
 
@@ -187,7 +187,8 @@ def test_survey_knows_the_other_ways_to_define_a_macro(paper):
 
 
 def found(text: str, line: int, printed: str) -> str:
-    return source_span(text, line, printed)[0]
+    span = source_span(text, line, printed)
+    return text[slice(*span[0])] if span else ""
 
 
 def test_printed_text_is_found_in_the_source():
@@ -199,21 +200,86 @@ def test_printed_text_is_found_in_the_source():
         "The multi-hop archive \\cite{key} reaches $x = y$ at"
     )
     assert found(text, 3, "tion of the cost in every set") == "\\revised{fraction of the cost} in every\nsetting"
-    assert found(text, 3, "setting we tried. After it. The next") == "setting we tried. After it."  # one paragraph
+    assert found(text, 3, "setting we tried. After it. The next") == "setting we tried. After it.\n\nThe next"
     assert found(text, 8, "主要结论 是这样得到") == "主要结论\n是这样得到"
-    assert (
-        source_span(text, 3, "words that stand nowhere")
-        == ("", "")
-        == source_span("", 0, "anything")
-        == source_span(text, 3, "")
+    assert source_span(text, 3, "words that stand nowhere") is source_span("", 0, "anything") is None
+    assert source_span(text, 3, "") is None
+
+
+def test_words_that_stand_more_than_once_are_taken_beside_the_line():
+    text = (
+        "Results\n" + "A line in between that says nothing.\n" * 8 + "Results\n" + "One more line.\n" * 5 + "Results\n"
     )
+    span = source_span(text, 10, "Results")
+    assert span and span[0][0] == text.index("Results", 10)
 
 
-def test_a_boxed_span_is_cut_where_probes_can_stand():
+def test_a_boxed_span_ends_at_whole_groups_unless_they_reach_far():
     long = "Some words \\revised{and a change that goes on and on, far beyond the line that was boxed} end."
-    assert found(long, 1, "Some words and a change that") == "and a change that"  # not the whole mark
+    assert found(long, 1, "Some words and a change that") == "Some words \\revised{and a change that"
     math = "The value $\\alpha + beta$ is given in \\Secref{sec:one} and used later."
     assert found(math, 1, "beta is given in Sec") == "$\\alpha + beta$ is given in \\Secref{sec:one}"
+
+
+def parts(text):
+    return [text[start:end] for start, end in pieces(text, 0, len(text), whole_parts(text, literal(text)))]
+
+
+def test_a_span_is_probed_piece_by_piece():
+    assert parts("Some words \\revised{and a change that") == ["Some words", "and a change that"]
+    assert parts("the end} of it.\n\n  Next, 50\\% \\& more. % a note\n") == [
+        "the end",
+        "of it.",
+        "Next, 50\\% \\& more.",
+    ]
+    listed = (
+        "\\section{Aims}\\label{s:a}\n\\begin{itemize}\n \\item One \\textbf{thing}.\n \\item[b] Two.\n\\end{itemize}"
+    )
+    assert parts(listed) == ["Aims", "One \\textbf{thing}.", "Two."]
+    table = """\\begin{tabular}{@{}l p{3cm}@{}}
+      \\toprule Case & What \\\\[2pt] \\midrule
+      \\multicolumn{2}{c}{both of them} \\\\ \\cmidrule(lr){1-2}
+      $a & b$ & 42\\% \\\\ \\bottomrule
+    \\end{tabular}"""
+    assert parts(table)[:3] == ["Case", "What", "both of them"] and parts(table)[-1] == "42\\%"
+    assert parts("\\centering\\vspace{2pt}\\label{x}") == []
+
+
+@pytest.mark.parametrize(
+    ("text", "are"),
+    [
+        ("See \\url{http://a.org/?x=1&y=%20} for it.", ["See \\url{http://a.org/?x=1&y=%20} for it."]),
+        ("Run \\verb|make && {| to build.", ["Run \\verb|make && {| to build."]),
+        ("So\n\\begin{align}\n a &= b \\\\\n c &= d\n\\end{align}\nholds.",) * 2,
+        ("\\resizebox{\\textwidth}{!}{%\n\\begin{tabular}{l}One\\\\ \\Xhline{2pt} Two\\end{tabular}}", ["One", "Two"]),
+        ("\\textcolor{red}{First.\n\nSecond.}", ["First.", "Second."]),
+        ("\\begin{tabular*}{\\textwidth}{@{\\extracolsep{\\fill}}lc} One & Two \\end{tabular*}", ["One", "Two"]),
+        ("\\item<1-> First point", ["First point"]),
+        ("The end.\n\n\\bibliographystyle{plain}\n\\bibliography{refs}", ["The end.", "\\bibliography{refs}"]),
+        ("\\textcolor{red}%\n{Some words}", ["\\textcolor{red}%\n{Some words}"]),
+        (
+            "\\title{On Graphs}\n\\markboth{A journal}%\n{Someone \\textit{et al.}}\n\\maketitle",
+            ["On Graphs", "Someone \\textit{et al.}"],
+        ),
+    ],
+)
+def test_no_probe_stands_where_tex_cannot_take_it(text, are):
+    assert parts(text) == (are if isinstance(are, list) else [are])
+
+
+def test_a_quote_that_ends_between_the_arguments_of_a_command_is_not_cut_there():
+    text = "\\textcolor{red}%\n{Some words} and more"
+    whole = whole_parts(text, literal(text))
+    for quote in ("\\textcolor{red}", "\\textcolor{red}%"):
+        assert [text[a:b] for a, b in pieces(text, 0, len(quote), whole)] == ["\\textcolor{red}%\n{Some words}"]
+    start = text.index("{Some")
+    assert [text[a:b] for a, b in pieces(text, start, len(text), whole)] == ["Some words", "and more"]
+
+
+def test_words_that_stand_twice_beside_the_line_are_not_guessed():
+    text = "We train the model. Then the model is tested on the dataset.\n\nIn the end the model wins.\n"
+    assert source_span(text, 1, "the model") is None
+    assert source_span(text, 3, "the model") is not None
 
 
 def test_a_folder_without_the_document_is_not_an_empty_document(tmp_path):

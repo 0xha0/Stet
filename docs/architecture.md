@@ -10,7 +10,7 @@ printed, and keeps the conversation.
 |---|---|
 | mark rule | how this author marks text: a macro and the role of each brace argument (`added`, `removed`, `note`, `skip`); written once per document, in `project.toml` |
 | mark | one call of such a macro in the sources, found again at every build |
-| span | text of the document that belongs to an issue: a mark, or a quote (plain source text, found by searching for it) |
+| span | text of the document that belongs to an issue: a mark, or a quote (plain source text, found by its words, or, once they were edited, followed to what the edit put in their place) |
 | issue | one change or one comment; owns spans, or, when no source text could be told for it, a box the author drew on a page; has a thread |
 | entry | one reply; the author's entry carries a verdict: `ok`, `pick`, `fix`, `talk`, `hold` |
 | ask | a question the agent attaches to a reply when it proposes an edit instead of making it; its options are buttons in the page, and `pick` is the author's choice |
@@ -44,6 +44,7 @@ called.
 | `service` | what the pages, the tools and the commands all do to a project |
 | `store` | the log, the spans and the drafts; derives the issues |
 | `matching` | which mark is which after an edit, and so whose issue it belongs to |
+| `passages` | where a quote stands after an edit: what changed between two versions of a file, and where a passage went |
 | `build` | one build: versions, where every issue stands on the pages |
 | `shapes` | the form of everything stored as JSON or answered: issues, entries, rectangles, builds; the types of the pages are made from it |
 | `marks` | a mark, whatever the format writes it with |
@@ -133,5 +134,6 @@ existing project, and `stet trust <project>` to let a document run its own `late
 
 - Marks around floats or whole environments are placed by their first and last line only.
 - The build recipe (latexmk arguments, files left out of the copy) is fixed, not part of `project.toml`.
-- A box is tied to the text under it and moves with it, but one over a figure, a formula or words that stand more than
-  once in the file keeps its place on the page.
+- A box is tied to the text under it and goes where that goes. One over a figure or a formula alone, or over words that
+  stand twice beside the same line of the source, keeps its place on the page until the agent names the text it is about
+  (`requote`).

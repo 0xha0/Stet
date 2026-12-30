@@ -201,7 +201,10 @@ class Span(TypedDict):
     macro: str | None
     text: str
     line: NotRequired[int]
+    start: NotRequired[int]
+    of: NotRequired[str]
     at: NotRequired[str]
+    gone: NotRequired[bool]
 
 
 class Version(TypedDict):
@@ -248,6 +251,21 @@ class Guess(TypedDict):
     text: str
 
 
+class Quoted(TypedDict):
+    """Source text that stands in its file exactly once, as the agent names a place."""
+
+    file: str
+    quote: str
+
+
+class Passage(TypedDict):
+    """A piece of a source file, from a line on."""
+
+    file: str
+    line: int
+    text: str
+
+
 class Rendering(TypedDict):
     """The page images of one PDF, and the size of its pages in points."""
 
@@ -269,6 +287,7 @@ class BuildData(Rendering):
     orphans: list[Span]
     guessed: list[Guess]
     unplaced: list[int]
+    elsewhere: NotRequired[list[Passage]]  # missing in what an earlier Stet built
     photos: list[Rect]
 
 

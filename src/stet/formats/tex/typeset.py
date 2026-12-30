@@ -22,11 +22,12 @@ from ...shapes import Rect, SpanRect
 from ...system import is_link, patiently
 from ...util import encoded_for, path_in, printed, run_tool, tool_env
 from ..base import Place, Typeset
-from .scan import literal, stands_alone
+from .scan import literal, pieces, whole_parts
 
 ENGINES = {"pdflatex": "-pdf", "xelatex": "-xelatex", "lualatex": "-lualatex"}
 OUT = "_tr_out"
 MAX_RETRIES = 8  # each of them runs latexmk
+AHEAD = 300  # letters to look through for the text that follows a quote
 ERROR_AT = re.compile(r"^(\S.*?\.(?:tex|ltx)):(\d+):", re.M | re.I)
 RC_FILES = (".latexmkrc", "latexmkrc")
 GENERATED = {".aux", ".log", ".out", ".toc", ".lof", ".lot", ".blg", ".fls", ".fdb_latexmk", ".gz", ".synctex"}
@@ -45,7 +46,8 @@ PROBES = r"""\makeatletter
 \else \def\trpos@pageno{\the\c@page}\fi
 \protected\def\trpos@rec#1{\pdfsavepos
   \begingroup\edef\x{\endgroup\write\trpos@out{#1 \noexpand\trpos@pageno\space
-    \noexpand\the\pdflastxpos\space\noexpand\the\pdflastypos\space\the\hsize\space\the\baselineskip}}\x}
+    \noexpand\the\pdflastxpos\space\noexpand\the\pdflastypos\space\the\hsize\space\the\baselineskip
+    \space\the\@totalleftmargin\space\the\linewidth}}\x}
 \protected\def\trpos@do#1#2{\ifmmode\else\leavevmode\fi\trpos@rec{P #1 #2}\vadjust{\trpos@rec{B #1 #2}}}
 \def\trpos#1#2{\ifx\protect\@typeset@protect\trpos@do{#1}{#2}\fi}
 \AtBeginDocument{\immediate\write\trpos@out{G \the\paperwidth\space\the\paperheight\space
@@ -68,13 +70,19 @@ PROBES = r"""\makeatletter
 
 
 def probed(texts: dict[str, str], marks: list[Mark], quotes: dict[int, Place]) -> dict[str, Place]:
-    """Where probes go: around every mark (m<index>), and around every quote (q<row>) that TeX typesets as running text.
-    A quote that has no place for a probe at its end gets both at its start."""
-    unread = {rel: literal(text) for rel, text in texts.items()}
+    """Where probes go: around every mark (m<index>), and around every piece of a quote (q<row>.<piece>) that TeX
+    typesets as running text. A quote without any gets two probes in front of the text that follows."""
+    unread = {rel: literal(texts[rel]) for rel in {rel for rel, _, _ in quotes.values()}}
+    whole = {rel: whole_parts(texts[rel], parts) for rel, parts in unread.items()}
     spans = {f"m{m.index}": (m.file, m.start, m.end) for m in marks}
     for i, (rel, start, end) in quotes.items():
-        if not any(a < at < b for a, b in unread[rel] for at in (start, end)):
-            spans[f"q{i}"] = (rel, start, end if stands_alone(texts[rel][start:end]) else start)
+        parts = pieces(texts[rel], start, end, whole[rel])
+        if not parts:
+            ahead = pieces(texts[rel], end, min(end + AHEAD, len(texts[rel])), whole[rel])
+            parts = [(ahead[0][0],) * 2 if ahead else (start, start)]
+        for k, (lo, hi) in enumerate(parts):
+            if not any(a < at < b for a, b in unread[rel] for at in (lo, hi)):
+                spans[f"q{i}.{k}"] = (rel, lo, hi)
     return spans
 
 
@@ -227,8 +235,9 @@ def hints(project: Project, texts: dict[str, str], trusted: bool) -> str:
 
 def typeset_with_probes(project: Project, texts: dict[str, str], spans: dict[str, Place], trusted: bool) -> set[str]:
     """Typeset the copy. A probe can stand where TeX cannot take it, such as in front of an \\item: after a failure the
-    spans on the failing line go without, then all quotes, then all marks. Returns the spans that have probes."""
-    spans, tries = dict(spans), 0
+    spans on the failing line go without, and all of a quote if it fails again; then all quotes, then all marks. Returns
+    the spans that have probes."""
+    spans, tries, failed = dict(spans), 0, set()
     while True:
         mirror(project, instrument(texts, spans, project.root))
         error = run_latexmk(project, trusted)
@@ -239,22 +248,29 @@ def typeset_with_probes(project: Project, texts: dict[str, str], spans: dict[str
             raise BuildError("latexmk failed:\n" + error + hints(project, texts, trusted))
         bad = spans_at(error, project, texts, spans) if tries < MAX_RETRIES else []
         bad = bad or [key for key in spans if key.startswith("q")] or list(spans)
-        spans = {key: span for key, span in spans.items() if key not in bad}
+        struck = {_whole(key) for key in bad}
+        again = struck & failed
+        spans = {key: span for key, span in spans.items() if key not in bad and _whole(key) not in again}
+        failed |= struck
         tries += 1
 
 
 def spans_at(error: str, project: Project, texts: dict[str, str], spans: dict[str, Place]) -> list[str]:
-    """The spans that cover the line at which TeX stopped."""
+    """The spans that cover the line at which TeX stopped, or else the quotes that have pieces on both sides of it."""
     at = ERROR_AT.search(error)
     if at is None:
         return []
     work = project.work.resolve()
     file, line = path_in(work, work / at[1]), int(at[2])
-    return [
-        key
+    lines = {
+        key: (line_of(texts[rel], start), line_of(texts[rel], end))
         for key, (rel, start, end) in spans.items()
-        if rel == file and line_of(texts[rel], start) <= line <= line_of(texts[rel], end)
-    ]
+        if rel == file
+    }
+    covering = [key for key, (first, last) in lines.items() if first <= line <= last]
+    before = {_whole(key) for key, (first, _) in lines.items() if first < line}
+    after = {_whole(key) for key, (_, last) in lines.items() if last > line}
+    return covering or [key for key in lines if _whole(key) in before & after]
 
 
 @dataclass
@@ -288,6 +304,8 @@ class Point:
     y: float
     hsize: float
     baselineskip: float
+    indent: float  # of the lines in the list around it
+    linewidth: float
     box: float | None  # the left edge of the box its line is set in, if that was recorded
 
 
@@ -306,30 +324,38 @@ def read_positions(path: Path) -> tuple[Geometry, dict[str, tuple[Point, Point]]
             wd, ht, dp = (float(length[:-2]) for length in f[4:7])
             figures.append(geo.fractions(int(f[1]), int(f[2]) / 65536, int(f[3]) / 65536 + ht, wd, ht + dp))
         elif f[:1] == ["P"]:
-            x, y, hsize, baselineskip = int(f[4]) / 65536, int(f[5]) / 65536, float(f[6][:-2]), float(f[7][:-2])
-            points[f[1], f[2]] = Point(int(f[3]), x, y, hsize, baselineskip, boxes.get((f[1], f[2])))
+            lengths = (float(length[:-2]) for length in f[6:10])
+            points[f[1], f[2]] = Point(
+                int(f[3]), int(f[4]) / 65536, int(f[5]) / 65536, *lengths, boxes.get((f[1], f[2]))
+            )
     spans = {
         key: (point, points[key, "b"]) for (key, end), point in points.items() if end == "a" and (key, "b") in points
     }
     return geo, spans, figures
 
 
+def _column(p: Point, geo: Geometry) -> tuple[float, float]:
+    """The left and right edge of the box that a point's line is set in."""
+    if p.box is not None:
+        return p.box, p.box + p.hsize
+    # it was not recorded (the point sits inside a nested box): place it by the page layout
+    left = 72.27 + geo.hoff + geo.odd
+    if p.hsize > 0.75 * geo.tw:
+        return left, left + geo.tw
+    if p.x < left + geo.cw + geo.sep / 2:
+        return left, left + geo.cw
+    return left + geo.cw + geo.sep, left + geo.tw
+
+
+def _line(p: Point, column: tuple[float, float]) -> tuple[float, float]:
+    """Where the lines around a point begin and end in its column: in a list they are indented."""
+    return column[0] + p.indent, min(column[1], column[0] + p.indent + p.linewidth)
+
+
 def rects_for(a: Point, b: Point, geo: Geometry) -> list[SpanRect]:
     """The rectangles between the two points of a span."""
-    left = 72.27 + geo.hoff + geo.odd
     col_top = geo.ph - (72.27 + geo.voff + geo.top + geo.headh + geo.heads)
     col_bot = col_top - geo.th
-
-    def region(p: Point) -> tuple[float, float]:
-        if p.box is not None:
-            return p.box, p.box + p.hsize
-        # the line's box was not recorded (the point sits inside a nested box): place it by the page layout
-        if p.hsize > 0.75 * geo.tw:
-            return left, left + geo.tw
-        if p.x < left + geo.cw + geo.sep / 2:
-            return left, left + geo.cw
-        return left + geo.cw + geo.sep, left + geo.tw
-
     bs = a.baselineskip or 12.0
     up, down = 0.76 * bs, 0.28 * bs
     out: list[SpanRect] = []
@@ -339,36 +365,46 @@ def rects_for(a: Point, b: Point, geo: Geometry) -> list[SpanRect]:
             box = geo.fractions(page, x0, y_hi, max(x1, x0 + 3) - x0, y_hi - y_lo)
             out.append({**box, "lo": reg[0] / geo.pw, "hi": reg[1] / geo.pw})
 
-    ra, rb = region(a), region(b)
+    ra, rb = _column(a, geo), _column(b, geo)
+    la, lb = _line(a, ra), _line(b, rb)
     same_flow = a.page == b.page and ra == rb and b.y <= a.y + 0.5 * bs
     if same_flow and abs(a.y - b.y) < 0.5 * bs:
         add(a.page, a.x, b.x, a.y + up, a.y - down, ra)
-    elif same_flow:
-        add(a.page, a.x, ra[1], a.y + up, a.y - down, ra)
-        add(a.page, ra[0], ra[1], a.y - down, b.y + up, ra)
-        add(b.page, rb[0], b.x, b.y + up, b.y - down, rb)
+        return out
+    add(a.page, a.x, la[1], a.y + up, a.y - down, ra)
+    if same_flow:
+        add(a.page, min(la[0], lb[0]), max(la[1], lb[1]), a.y - down, b.y + up, ra)
     else:
-        add(a.page, a.x, ra[1], a.y + up, a.y - down, ra)
-        add(a.page, ra[0], ra[1], a.y - down, col_bot, ra)
-        add(b.page, rb[0], rb[1], col_top, b.y + up, rb)
-        add(b.page, rb[0], b.x, b.y + up, b.y - down, rb)
+        add(a.page, *la, a.y - down, col_bot, ra)
+        add(b.page, *lb, col_top, b.y + up, rb)
+    add(b.page, lb[0], b.x, b.y + up, b.y - down, rb)
     return out
 
 
 def typeset(
     project: Project, texts: dict[str, str], marks: list[Mark], quotes: dict[int, Place], trusted: bool
 ) -> Typeset:
-    placed = typeset_with_probes(project, texts, probed(texts, marks, quotes), trusted)
+    spans = probed(texts, marks, quotes)
+    placed = {_whole(key) for key in typeset_with_probes(project, texts, spans, trusted)}
     out = project.work / OUT / project.stem
     geo, points, figures = read_positions(out.with_name(f"{out.name}.trpos"))
     synctex = out.with_name(f"{out.name}.synctex.gz")
+    rects: dict[str, list[SpanRect]] = {}
+    for key in spans:
+        if key in points:
+            rects.setdefault(_whole(key), []).extend(rects_for(*points[key], geo))
     return Typeset(
         pdf=out.with_name(f"{out.name}.pdf"),
-        rects={key: rects_for(a, b, geo) for key, (a, b) in points.items()},
+        rects=rects,
         figures=figures,
         unplaced=[key for key in [f"m{m.index}" for m in marks] + [f"q{i}" for i in quotes] if key not in placed],
         beside_pdf={".synctex.gz": synctex} if synctex.exists() else {},
     )
+
+
+def _whole(key: str) -> str:
+    """The span that a probed piece belongs to."""
+    return key.partition(".")[0]
 
 
 def locate(project: Project, pdf: Path, page: int, x: float, y: float) -> tuple[str, int]:

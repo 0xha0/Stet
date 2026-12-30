@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from ...errors import Refused
-from ...marks import Mark
+from ...marks import Mark, line_of
+from ...passages import occurrences
 from ...project import Project, Rule
 from ...shapes import Role
 from ...util import encoding_of, inside
@@ -43,11 +44,37 @@ BRANCHES_IN_BRACES = r"""(?:def|cs)(?:macro|param|prefix|protected|ltxprotect|em
 OPENS = re.compile(rf"if(?!(?:f|{BRANCHES_IN_BRACES})$)", re.X)  # a condition that ends at a \fi
 GROUP = re.compile(r"\{[^{}]*\}")
 COMMAND_END = re.compile(r"\\[A-Za-z@]+\*?$")
+ARGUMENTS_END = re.compile(r"\\[A-Za-z@]+\*?(?:\[[^\]]*\]|\{[^{}]*\})*\s*$")  # a command with some of its arguments
+ADDRESS = re.compile(r"\s*\{[^{}]*\}")  # after \url: % and & are letters in it
+FORMULA = re.compile(
+    r"""\\begin\{((?:equation|align(?:at)?|flalign|gather|multline|eqnarray|(?:display)?math|IEEEeqnarray)\*?)\}
+    .*?\\end\{\1\} | (?<!\\)\\\[.*?\\\]""",
+    re.S | re.X,
+)
+BETWEEN_PIECES = re.compile(  # what no running text holds: it stands between paragraphs, items, cells and the like
+    r"""\\\\\*?(?:\[[^\]]*\])? | (?P<letter>\\[^A-Za-z@]) | %[^\n]* | \n[ \t]*(?=\n) | &
+    | \\(?:begin|end)\{[^{}]*\}(?:<[^<>\n]*>)?(?:\[[^\]]*\]|\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\})*
+    | \\(?:item|bibitem)(?![A-Za-z])(?:<[^<>\n]*>)?(?:\[[^\]]*\])?
+    | \\(?:part|chapter|(?:sub)*(?:section|paragraph)|caption|title|author|date
+        |multicolumn\{[^{}]*\}\{(?:[^{}]|\{[^{}]*\})*\}
+        |multirow(?:\[[^\]]*\])?\{[^{}]*\}(?:\[[^\]]*\])?\{[^{}]*\})\*?\s*(?:\[[^\]]*\])?\s*\{
+    | \\(?:(?:h?h|Xh|hdash|cdash)?line|(?:top|mid|bottom)rule|c(?:line|midrule)|addlinespace|specialrule
+        |end(?:first)?head|end(?:last)?foot|rowcolor|label|vspace|vskip|(?:big|med|small)skip|(?:clear|new)page|par|centering|raggedright|noindent
+        |mark(?:both|right)|(?:this)?pagestyle|(?:set|addto)(?:length|counter)
+        |input|include|bibliographystyle|maketitle|tableofcontents)(?![A-Za-z@])\*?
+        (?:\([^)]*\)|\[[^\]]*\]|\{[^{}]*\})*""",
+    re.X,
+)
+ARGUMENT_BEFORE = re.compile(  # a command, or an argument of one, and behind it
+    r"(?:\}|\\[A-Za-z@]+\*?)[ \t]*(?:%[^\n]*\n[ \t]*)*$"
+)
+ARGUMENT_AHEAD = re.compile(r"(?:[ \t]*%[^\n]*\n)*[ \t]*\{")  # one more argument
 SPAN_LINES = 20  # source_span looks this many lines around the line it is given,
 SPAN_RUN = 6  # counts only runs of this many equal letters,
 SPAN_GAP = 80  # joins runs at most this many letters further apart in the source than in print,
 SPAN_COVER = 0.7  # and must find this share of the printed letters;
-SPAN_GROWTH = 1.5  # it widens a span to whole brace groups up to this factor, else keeps the longest whole piece
+SPAN_LENGTH = 4  # it looks at least so many letters ahead for each printed one,
+SPAN_GROWTH = 1.5  # and widens a span to whole brace groups up to this factor
 MARKUP_HINTS = ("color", "sout", "uline", "uwave", "xout", "hl{", "st{", "todo", "marginpar", "added", "deleted")
 MARKUP_PACKAGES = {"changes", "todonotes", "ulem", "soul", "easyReview", "trackchanges"}
 RAW_COMMANDS = ("textcolor", "color", "sout", "added", "deleted", "replaced", "todo", "hl")
@@ -64,9 +91,14 @@ def strip_comments(text: str) -> str:
     return re.sub(r"(\\.)|%[^\n]*", lambda m: m[1] or "", text, flags=re.S)
 
 
+def prose(passage: str) -> str:
+    """A passage without its comments and the names of files it reads."""
+    return INCLUDE.sub("", strip_comments(passage))
+
+
 def literal(text: str) -> list[tuple[int, int]]:
-    """The parts of a source that TeX does not typeset as running text, in order: comments, listings, \\verb, and what
-    stands behind \\iffalse. A macro there is not called."""
+    """The parts of a source that TeX does not typeset as running text, in order: comments, listings, \\verb, addresses,
+    and what stands behind \\iffalse. A macro there is not called."""
     spans, at = [], 0
     ends = _branch_ends(text) if "\\iffalse" in text else {}
     while token := TOKEN.search(text, at):
@@ -80,6 +112,8 @@ def literal(text: str) -> list[tuple[int, int]]:
             end = text.find(f"\\end{{{listing[1]}}}", at)
         elif name in ("verb", "lstinline", "mintinline"):
             end = _inline_end(text, at, name)
+        elif name in ("url", "href", "path", "nolinkurl") and (address := ADDRESS.match(text, at)):
+            end = address.end()
         elif name == "iffalse":
             end = ends.get(at, 0)
         else:
@@ -241,42 +275,58 @@ def survey(project: Project) -> dict[str, Any]:
     }
 
 
-def source_span(text: str, line: int, printed: str) -> tuple[str, str]:
-    """The source text that was typeset as `printed`, looked for around `line`, then, as the text may have
-    changed since it was typeset, in the whole file, and the printed text in whole words; '' twice if it cannot be told.
-    The two are compared by their letters and digits alone, so hyphens, line breaks, formulas and commands in
-    between do not matter. The span ends at whole words and brace groups, and stays in one paragraph."""
+def source_span(text: str, line: int, printed: str) -> tuple[tuple[int, int], str] | None:
+    """The place of the source that was typeset as `printed`, and the printed text in whole words; None if it cannot be
+    told, as when the same words stand twice beside the line. It is looked for around `line`, then, as the text may have
+    changed since it was typeset, in the whole file. The two are compared by their letters and digits alone, so hyphens,
+    line breaks, formulas and commands in between do not matter. The span ends at whole words, and at whole brace groups
+    unless they reach much further."""
     ends = [0, *(m.end() for m in re.finditer("\n", text)), len(text)]
-    lo, hi = (ends[max(0, min(i, len(ends) - 1))] for i in (line - 1 - SPAN_LINES, line + SPAN_LINES))
-    source = _span_within(text, lo, hi, printed) or _span_within(text, 0, len(text), printed)
-    return source, whole_words(printed, source) if source else ""
 
+    def begin(i: int) -> int:
+        return ends[max(0, min(i, len(ends) - 1))]
 
-def _span_within(text: str, lo: int, hi: int, printed: str) -> str:
-    run = _printed_run(text, lo, hi, printed)
+    def around(lines: int) -> tuple[int, int]:
+        ahead = min(len(text), begin(line - 1) + SPAN_LENGTH * len(printed))
+        return begin(line - 1 - lines), max(begin(line + lines), ahead)
+
+    runs = [run for lines in (1, SPAN_LINES) if (run := _printed_run(text, *around(lines), printed))]
+    run = max(runs, key=lambda run: run[2], default=None) or _printed_run(text, 0, len(text), printed)
     if run is None:
-        return ""
-    start, end = _whole_words(text, lo, hi, *run)
+        return None
+    places = occurrences(text, text[run[0] : run[1]])
+    apart = [abs(line_of(text, start) - line) for start, _ in places]
+    if apart.count(min(apart)) > 1:
+        return None
+    start, end = _whole_span(text, *places[apart.index(min(apart))], printed)
+    return (start, end), whole_words(printed, text[start:end])
+
+
+def _whole_span(text: str, start: int, end: int, printed: str) -> tuple[int, int]:
+    start, end = _whole_words(text, start, end)
     if text[end : end + 1] == printed.rstrip()[-1:] and text[end : end + 1] in ".,;:!?。，；：！？":
         end += 1
-    if m := re.search(r"\n[ \t]*\n", text[start:end]):
-        end = start + m.start()
     start, end = _whole_formulas(text, start, end)
     if COMMAND_END.search(text[start:end]) and (m := GROUP.match(text, end)):
         end = m.end()  # the span stopped between a command and its argument
     wide = _whole_groups(text, start, end)
-    if wide[1] - wide[0] > SPAN_GROWTH * (end - start):
-        wide = _longest_piece(text, start, end)
-    return text[slice(*wide)].strip()
+    return wide if wide[1] - wide[0] <= SPAN_GROWTH * (end - start) else (start, end)
 
 
-def _printed_run(text: str, lo: int, hi: int, printed: str) -> tuple[int, int] | None:
+def _printed_run(text: str, lo: int, hi: int, printed: str) -> tuple[int, int, int] | None:
     """From the first to the last letter of text[lo:hi] that was printed: the longest run of letters the two share, and
-    the runs beside it as far as they stand as close as in print. None if that is too little of what was printed."""
+    the runs beside it as far as they stand as close as in print, and how many letters they share. None if that is too
+    little of what was printed."""
     at = [i for i in range(lo, hi) if text[i].isalnum()]
-    letters = [c for c in printed if c.isalnum()]
-    blocks = SequenceMatcher(None, letters, [text[i] for i in at], autojunk=False).get_matching_blocks()
-    blocks = [b for b in blocks if b.size >= max(1, min(SPAN_RUN, len(letters)))]
+    letters = "".join(c for c in printed if c.isalnum())
+    size = max(1, min(SPAN_RUN, len(letters)))
+
+    def runs(of: str) -> list[str]:
+        return [of[i : i + size] for i in range(len(of) - size + 1)]
+
+    # compared by the shortest runs that count, which is much faster than letter by letter
+    same = SequenceMatcher(None, runs(letters), runs("".join(text[i] for i in at)), autojunk=False)
+    blocks = [Match(b.a, b.b, b.size + size - 1) for b in same.get_matching_blocks() if b.size]
     if not blocks:
         return None
     first = last = blocks.index(max(blocks, key=lambda b: b.size))
@@ -284,9 +334,10 @@ def _printed_run(text: str, lo: int, hi: int, printed: str) -> tuple[int, int] |
         first -= 1
     while last + 1 < len(blocks) and _near(blocks[last], blocks[last + 1]):
         last += 1
-    if sum(b.size for b in blocks[first : last + 1]) < SPAN_COVER * len(letters):
+    shared = len({i for b in blocks[first : last + 1] for i in range(b.a, b.a + b.size)})
+    if shared < SPAN_COVER * len(letters):
         return None
-    return at[blocks[first].b], at[blocks[last].b + blocks[last].size - 1] + 1
+    return at[blocks[first].b], at[blocks[last].b + blocks[last].size - 1] + 1, shared
 
 
 def _near(a: Match, b: Match) -> bool:
@@ -299,10 +350,10 @@ def _in_word(text: str, i: int) -> bool:
     return text[i - 1].isascii() and text[i - 1].isalnum() and text[i].isascii() and text[i].isalnum()
 
 
-def _whole_words(text: str, lo: int, hi: int, start: int, end: int) -> tuple[int, int]:
-    while start > lo and _in_word(text, start):
+def _whole_words(text: str, start: int, end: int) -> tuple[int, int]:
+    while start > 0 and _in_word(text, start):
         start -= 1
-    while end < hi and _in_word(text, end):
+    while end < len(text) and _in_word(text, end):
         end += 1
     return start, end
 
@@ -324,10 +375,10 @@ def _braces(text: str, start: int, end: int) -> Iterator[re.Match]:
     return (m for m in BRACE.finditer(text, start, end) if m[1])
 
 
-def unmatched_braces(text: str, start: int = 0, end: int | None = None) -> tuple[list[re.Match], list[re.Match]]:
+def unmatched_braces(text: str, start: int, end: int) -> tuple[list[re.Match], list[re.Match]]:
     """The closing and the opening braces of text[start:end] whose partner is outside it."""
     closing, opening = [], []
-    for m in _braces(text, start, len(text) if end is None else end):
+    for m in _braces(text, start, end):
         if m.group() == "{":
             opening.append(m)
         elif opening:
@@ -337,20 +388,67 @@ def unmatched_braces(text: str, start: int = 0, end: int | None = None) -> tuple
     return closing, opening
 
 
-def stands_alone(text: str) -> bool:
-    """Whether probes can stand on both sides of the text: it cuts no brace group and no paragraph break."""
-    return not any(unmatched_braces(text)) and "\n\n" not in text
+def whole_parts(text: str, unread: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The parts of a source that `pieces` does not cut: its literal ones, `unread`, and displayed formulas."""
+    return unread + [(m.start() - 1, m.end()) for m in FORMULA.finditer(text)]  # not even where they begin
 
 
-def _longest_piece(text: str, start: int, end: int) -> tuple[int, int]:
-    """The longest part of a span that cuts no brace group."""
-    closing, opening = unmatched_braces(text, start, end)
-    pieces, at = [], start
-    for m in [*closing, *opening]:  # this is their order in the text
-        command = COMMAND_END.search(text[at : m.start()]) if m.group() == "{" else None
-        pieces.append((at, at + command.start() if command else m.start()))
+def pieces(text: str, start: int, end: int, whole: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The parts of a span that are typeset as one run of text each, so that a probe can stand on both sides of them:
+    paragraphs, items, headings, cells of a table. None of them cuts a brace group. `whole`: see `whole_parts`."""
+    comment = next((a for a, b in whole if a < end <= b and text[a] == "%"), end)
+    end = _past_arguments(text, max(start, comment))
+    near = [(a, b) for a, b in whole if a < end and b > start]
+    cuts = [
+        m.span()
+        for m in BETWEEN_PIECES.finditer(text, start, end)
+        if not m["letter"]
+        and not any(a < m.start() < b for a, b in near)
+        and not (m.group().startswith("%") and _argument(text, m.start()))
+    ]
+    out, at = [], start
+    for cut, after in [*cuts, (end, end)]:
+        argument = _argument(text, at)  # its command is not part of the piece: the piece begins inside
+        out += _whole_pieces(text, argument.end() if argument and argument.end() < cut else at, cut, near)
+        at = max(at, after)
+    return out
+
+
+def _argument(text: str, at: int) -> re.Match[str] | None:
+    """What leads into the next argument of a command, if `at` lies between it and the command: a probe there would be
+    taken for the argument."""
+    return ARGUMENT_AHEAD.match(text, at) if ARGUMENT_BEFORE.search(text, max(0, at - 200), at) else None
+
+
+def _past_arguments(text: str, at: int) -> int:
+    """`at`, or the end of the last argument if it lies between the arguments of a command."""
+    while argument := _argument(text, at):
+        depth = 1
+        for m in _braces(text, argument.end(), len(text)):
+            depth += 1 if m.group() == "{" else -1
+            if not depth:
+                break
+        if depth:
+            break
         at = m.end()
-    return max([*pieces, (at, end)], key=lambda piece: piece[1] - piece[0])
+    return at
+
+
+def _whole_pieces(text: str, start: int, end: int, whole: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The parts of a run of text between the braces whose partner is outside it, without the space at their ends."""
+    closing, opening = unmatched_braces(text, start, end)
+    braces = [m.span() for m in [*closing, *opening] if not any(a < m.start() < b for a, b in whole)]
+    out, at = [], start
+    for lo, hi in [*braces, (end, end)]:  # this is their order
+        part = text[at:lo]
+        if hi > lo and text[lo] == "{" and (command := ARGUMENTS_END.search(part)):
+            part = part[: command.start()]
+        words = part.strip()
+        if re.search(r"[^\s{}~]", re.sub(r"\\[A-Za-z@]+\*?", "", words)):
+            first = at + part.index(words)
+            out.append((first, first + len(words)))
+        at = hi
+    return out
 
 
 def _whole_groups(text: str, start: int, end: int) -> tuple[int, int]:

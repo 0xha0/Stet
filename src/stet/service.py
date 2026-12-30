@@ -11,10 +11,10 @@ from collections.abc import Callable
 from typing import Any, Concatenate, ParamSpec, TypeVar
 
 from . import build as builder
-from . import config, matching, pdf, store
+from . import config, matching, passages, pdf, store
 from .build import format_of, scan_project
 from .errors import Refused
-from .marks import Mark, line_of, splice
+from .marks import Mark, splice
 from .project import Project
 from .shapes import (
     Actor,
@@ -26,6 +26,7 @@ from .shapes import (
     MarkRect,
     Meta,
     Placement,
+    Quoted,
     Side,
     Span,
     Thread,
@@ -75,12 +76,14 @@ def _revs(data: BuildData | None) -> dict[int, str]:
 
 def reconcile(project: Project, data: BuildData | None = None) -> dict[str, Any]:
     """What a build leaves for the agent: marks no issue owns, marks and quotes that are gone, marks matched to an issue
-    by place alone (their text was rewritten: check them), and issues whose quote could not be typeset."""
+    by place alone (their text was rewritten: check them), issues whose quote could not be typeset, and, while an issue
+    waits for the agent, edits where none stands."""
     data = data or builder.read_data(project)
     if data is None:
-        return {"unassigned": [], "orphans": [], "guessed": [], "unplaced": []}
+        return {"unassigned": [], "orphans": [], "guessed": [], "unplaced": [], "elsewhere": []}
     unassigned = [{k: v for k, v in mark.items() if k != "rects"} for mark in data["unassigned"]]
-    return {"unassigned": unassigned} | {key: data[key] for key in ("orphans", "guessed", "unplaced")}
+    rest = {key: data[key] for key in ("orphans", "guessed", "unplaced")}
+    return {"unassigned": unassigned} | rest | {"elsewhere": data.get("elsewhere", [])}
 
 
 def _in_reading_order(issues: list[Issue]) -> list[Issue]:
@@ -260,13 +263,14 @@ def diff_versions(project: Project, a: int, b: int, file: str = "", issue: int =
     if a not in index or b not in index:
         raise Refused(f"versions run from 1 to {len(index)}")
     out = []
-    for rel in sorted(set(index[a]["files"]) | set(index[b]["files"])):
-        if file in ("", rel):
-            old, new = builder.version_text(project, a, rel) or "", builder.version_text(project, b, rel) or ""
-            diff = list(
-                difflib.unified_diff(old.splitlines(), new.splitlines(), f"{rel}@v{a}", f"{rel}@v{b}", lineterm="", n=1)
-            )
-            out += _hunks_at(diff, [(lo, hi) for at, lo, hi in placed if at == rel]) if issue else diff
+    were, are = index[a]["files"], index[b]["files"]
+    for rel in sorted({*were, *are}):
+        lines = [(lo, hi) for at, lo, hi in placed if at == rel]
+        if file not in ("", rel) or were.get(rel) == are.get(rel) or (issue and not lines):
+            continue
+        old, new = ((builder.kept_text(project, files.get(rel, "")) or "").splitlines() for files in (were, are))
+        diff = list(difflib.unified_diff(old, new, f"{rel}@v{a}", f"{rel}@v{b}", lineterm="", n=1))
+        out += _hunks_at(diff, lines) if issue else diff
     return "\n".join(out)
 
 
@@ -315,28 +319,31 @@ def post(
 
 
 def reply(project: Project, n: int, text: str, ask: dict[str, Any] | None = None) -> dict[str, Any]:
-    """The agent's reply; notes when the author asked for an edit and no version was built since."""
+    """The agent's reply; notes when the author asked for an edit and the issue does not show one."""
     entry = post(project, n, "agent", text, ask=ask)
     verdict = store.find(project, n)["verdict"]
     if ask or not verdict or verdict["decision"] not in ("fix", "pick") or store.accepts(verdict):
         return entry
-    if verdict["version"] != entry["version"]:
+    if entry["version"] <= verdict["version"]:
+        note = "No version was built since the author asked for an edit. If this reply is a proposal, reply with `ask`."
+        return entry | {"note": note}
+    if diff_versions(project, verdict["version"], entry["version"], issue=n):
         return entry
-    note = "The author asked for an edit and no version was built since. If this reply is a proposal, reply with `ask`."
+    note = "Nothing changed where this issue stands. If you edited another place for it, `requote` it there and build."
     return entry | {"note": note}
 
 
-def _quote_row(texts: dict[str, str], n: int, file: str, quote: str) -> Span:
+def _quote_row(project: Project, texts: dict[str, str], n: int, file: str, quote: str) -> Span:
     if file not in texts or not quote or texts[file].count(quote) != 1:
         found = texts[file].count(quote) if file in texts else "no such file"
         raise Refused(f"the quote must stand exactly once in {file!r} (found: {found})")
-    return {
-        "issue": n,
-        "file": file,
-        "macro": None,
-        "text": quote,
-        "line": line_of(texts[file], texts[file].index(quote)),
-    }
+    start = texts[file].index(quote)
+    return _row(project, n, file, texts[file], (start, start + len(quote)))
+
+
+def _row(project: Project, n: int, file: str, text: str, place: tuple[int, int]) -> Span:
+    builder.keep_text(project, text)  # the next build follows the quote from there
+    return passages.quote_row(n, file, text, place)
 
 
 @changes
@@ -362,7 +369,7 @@ def open_issue(
         store.make_ask(ask)  # refused before anything is written
     if marks:
         _marks_by_key(scan_project(project)[1], marks)
-    row = _quote_row(format_of(project).read(project), 0, file, quote) if quote else None
+    row = _quote_row(project, format_of(project).read(project), 0, file, quote) if quote else None
     n = store.open_issue(project, actor, kind, title, source=source, before=before)
     if marks:
         link(project, n, marks)
@@ -383,21 +390,30 @@ def _marks_by_key(marks: list[Mark], keys: list[str]) -> list[Mark]:
 
 @changes
 def link(project: Project, n: int, keys: list[str]) -> None:
-    """Hand marks (keys of the current sources) to an issue, and drop the issue's rows that found nothing."""
+    """Hand marks (keys of the current sources) to an issue. Marks and quotes of it that are gone are settled with that:
+    the new marks take their place, or, without any, the issue stands where its text was."""
     store.find(project, n)
     texts, marks, spans, owner, orphans = _owned(project)
     owner.update({m.index: n for m in _marks_by_key(marks, keys)})
-    quotes = [row for row in store.quotes(spans) if row["issue"] != n or builder.find_quote(texts, row)]
+    quotes: list[Span] = []
+    for row in store.quotes(spans):
+        if row["issue"] != n or not row.get("gone"):
+            quotes.append(row)
+        elif not keys:
+            quotes.append(passages.settled(row))
     kept = [(row, behind) for row, behind in orphans if row["issue"] != n]
     store.save_spans(project, marks, texts, owner, kept, quotes)
 
 
 @changes
-def requote(project: Project, n: int, file: str, quote: str) -> None:
-    """Point an issue at a span of source text, in place of the quotes it had."""
+def requote(project: Project, n: int, places: list[Quoted]) -> None:
+    """Point an issue at one or more spans of source text, in place of the quotes it had."""
     store.find(project, n)
-    row = _quote_row(format_of(project).read(project), n, file, quote)
-    store.write_spans(project, [*store.without_quotes(store.read_spans(project), n), row])
+    if not places:
+        raise Refused("name at least one place: {file, quote}")
+    texts = format_of(project).read(project)
+    rows = [_quote_row(project, texts, n, place.get("file", ""), place.get("quote", "")) for place in places]
+    store.write_spans(project, [*store.without_quotes(store.read_spans(project), n), *rows])
 
 
 def _without_marks(project: Project, rel: str, text: str, which: list[int], side: Side) -> bytes:
@@ -436,12 +452,11 @@ def resolve_marks(project: Project, n: int, keep: str) -> dict[str, Any]:
         for mark in in_file:  # each mark becomes a quote of what it leaves, or of what follows if it leaves nothing
             kept, at = mark.text(texts[rel], side), mark.start - shift
             shift += mark.end - mark.start - len(kept)
-            row: Span = {"issue": n, "file": rel, "macro": None, "text": kept, "line": line_of(text, at)}
-            follows = text[at : at + 200].strip()[:60].split("\n")[0]
+            row = _row(project, n, rel, text, (at, at + len(kept)))
             if kept.strip():
                 rows.append(row)
-            elif follows:
-                rows.append({**row, "text": "", "at": follows})
+            elif text[at:].strip():
+                rows.append(passages.point_row(passages.settled(row), text, at))
     for rel, content in contents.items():
         write_file((project.source / rel).resolve(), content)
     store.write_spans(project, [r for r in spans if not (r.get("macro") and r["issue"] == n)] + rows)
@@ -460,8 +475,8 @@ def resolve_marks(project: Project, n: int, keep: str) -> dict[str, Any]:
 
 def note(project: Project, drawn: DrawnBox, pdf_sha: str = "") -> int:
     """The author drew a box on a page: open a comment on what stands inside it. The comment is tied to the
-    source text that was printed there, so it moves with the text; if that text cannot be told, or stands in
-    the file more than once, the comment is tied to the box alone. `pdf_sha`: the PDF whose pages the author sees,
+    source text that was printed there, so it moves with the text; if that text cannot be told, the comment is
+    tied to the box alone. `pdf_sha`: the PDF whose pages the author sees,
     if that may be the one before the last."""
     data = builder.read_data(project)
     if data is None:
@@ -479,13 +494,14 @@ def note(project: Project, drawn: DrawnBox, pdf_sha: str = "") -> int:
 def _comment_on(project: Project, drawn: DrawnBox, text: str, file: str, line: int) -> int:
     form = format_of(project)
     texts = form.read(project)
-    quote, words = form.source_span(texts.get(file, ""), line, text)
-    text = words or text
+    span = form.source_span(texts.get(file, ""), line, text)
+    text = (span and span[1]) or text
     title = text if len(text) <= 60 else text[:60].rsplit(" ", 1)[0] + "…"
     box: Box = {**drawn, "text": text, "file": file, "line": line}
     n = store.open_issue(project, "user", "comment", title or f"p.{drawn['page']}", box=box)
-    if quote and texts[file].count(quote) == 1:
-        store.write_spans(project, [*store.read_spans(project), _quote_row(texts, n, file, quote)])
+    if span:
+        row = _row(project, n, file, texts[file], span[0])
+        store.write_spans(project, [*store.read_spans(project), row])
     return n
 
 

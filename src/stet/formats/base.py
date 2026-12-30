@@ -48,6 +48,10 @@ class Format(ABC):
     def marks(self, text: str, rules: list[Rule], file: str = "") -> list[Mark]:
         """Every place of the text that a rule describes, in source order."""
 
+    def prose(self, passage: str) -> str:
+        """A passage of the text without what is never printed, such as comments."""
+        return passage
+
     @abstractmethod
     def typeset(
         self, project: Project, texts: dict[str, str], marks: list[Mark], quotes: dict[int, Place], trusted: bool
@@ -60,6 +64,6 @@ class Format(ABC):
         """Source file and line printed at a point of a page, in PDF points from its top left; ('', 0) if unknown."""
 
     @abstractmethod
-    def source_span(self, text: str, line: int, printed: str) -> tuple[str, str]:
-        """The source that was typeset as `printed`, near `line` of the text, and the printed words it accounts for,
-        without the halves of words that a box cut; two empty strings if it cannot be told."""
+    def source_span(self, text: str, line: int, printed: str) -> tuple[tuple[int, int], str] | None:
+        """The offsets of the source that was typeset as `printed`, near `line` of the text, and the printed words it
+        accounts for, without the halves of words that a box cut; None if it cannot be told."""

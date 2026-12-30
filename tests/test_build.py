@@ -23,7 +23,7 @@ from stet.errors import BuildError, Refused
 from stet.formats.tex import typeset
 from stet.formats.tex.scan import read
 from stet.pdf import box_text, rendered, rendered_pdf
-from stet.shapes import DrawnBox, Span
+from stet.shapes import DrawnBox, Quoted, Span
 
 pytestmark = needs_tex
 
@@ -163,10 +163,8 @@ def test_resolving_marks_edits_the_source_and_keeps_the_issue_closed(paper, clai
     assert "The old claim was too strong." in issue["before"] and issue["entries"][-1]["event"] == "kept-added"
     edit(paper, "claim is stated with its condition", "claim is restated")
     service.build(paper)
-    assert (shown(paper, claim)["turn"], shown(paper, claim)["lost"]) == ("user", True)
-    service.requote(paper, claim, "main.tex", "claim is restated")
-    service.build(paper)
-    assert shown(paper, claim)["lost"] is False and shown(paper, claim)["rects"]
+    issue = shown(paper, claim)
+    assert (issue["turn"], issue["lost"]) == ("user", False) and "claim is restated" in issue["after"]
 
 
 @pytest.mark.parametrize("encoding", ["utf-8", "latin-1"])
@@ -341,11 +339,125 @@ def test_a_drawn_box_moves_with_its_text(paper):
     assert "old claim" in moved["after"] and not moved["lost"]
     assert moved["rects"][0]["k"] == "box" and moved["rects"][0]["y"] > r["y"] + 0.01
     edit(paper, "The old claim", "A quite different")
-    assert [(row["issue"], row["macro"]) for row in service.build(paper)["orphans"]] == [(n, None)]
-    gone = shown(paper, n)
-    assert gone["lost"] and gone["rects"][0]["y"] == pytest.approx(r["y"])  # the place it was drawn at
-    service.link(paper, n, [loose(paper, macro="revised")["key"]])
-    assert service.build(paper)["orphans"] == [] and not shown(paper, n)["lost"]
+    assert service.build(paper)["orphans"] == []
+    reworded = shown(paper, n)
+    assert "A quite different was" in reworded["after"] and reworded["rects"][0]["y"] == moved["rects"][0]["y"]
+
+
+def draw(paper, *rects):
+    """Draw one box around all of the rectangles."""
+    x, y = min(r["x"] for r in rects), min(r["y"] for r in rects)
+    w, h = max(r["x"] + r["w"] for r in rects) - x, max(r["y"] + r["h"] for r in rects) - y
+    return service.note(paper, {"page": rects[0]["p"], "x": x - 0.005, "y": y, "w": w + 0.01, "h": h})
+
+
+def rects_of(paper, *quotes):
+    """Where some quotes of the source are printed, one list for each."""
+    issues = [
+        service.open_issue(paper, "agent", "t", "x", kind="comment", file="main.tex", quote=quote) for quote in quotes
+    ]
+    service.build(paper)
+    return [shown(paper, n)["rects"] for n in issues]
+
+
+TABLE = """\\begin{tabular}{l p{3cm}}
+\\hline
+Alpha case & what the first row says, in words that need more than one line \\\\
+Beta case & the second row \\\\
+\\hline
+\\end{tabular}"""
+LISTED = """\\begin{itemize}
+\\item The first point of the list.
+\\item The second point of the list.
+\\end{itemize}
+
+A closing paragraph below the list."""
+
+
+@pytest.mark.parametrize(
+    ("text", "ends", "count"),
+    [(TABLE, ("Alpha case", "the second row"), 4), (LISTED, ("The first point", "A closing paragraph"), 3)],
+)
+def test_a_box_over_a_table_or_a_list_holds_all_of_it(paper, text, ends, count):
+    edit(paper, "The paper ends here", f"{text}\n\nThe paper ends here")
+    first, last = rects_of(paper, *ends)
+    n = draw(paper, *first, *last)
+    below = "Words above that push everything down. " * 20
+    edit(paper, "\\section{Conclusion}", f"\\section{{Conclusion}}\n{below}\n")
+    service.build(paper)
+    issue = shown(paper, n)
+    moved = [shown(paper, k)["rects"][0] for k in (n - 2, n - 1)]
+    assert len(issue["rects"]) >= count and not issue["lost"]
+    assert issue["rects"][0]["y"] == pytest.approx(moved[0]["y"]) and moved[0]["y"] > first[0]["y"]
+    column = (moved[0]["lo"], moved[0]["hi"])
+    assert all(column[0] - 0.01 <= r["x"] and r["x"] + r["w"] <= column[1] + 0.01 for r in issue["rects"])
+    assert all(r["h"] < 0.05 for r in issue["rects"])  # each cell and item for itself
+
+
+def test_the_lines_of_a_list_item_start_at_its_indent(paper):
+    item = "A point that goes on for so long that it does not fit on one line of any column in this paper."
+    edit(paper, "The paper ends here", f"\\begin{{itemize}}\n\\item {item}\n\\end{{itemize}}\n\nThe paper ends here")
+    (lines,) = rects_of(paper, item)
+    assert len(lines) > 1 and all(line["x"] == pytest.approx(lines[0]["x"], abs=1e-3) for line in lines)
+    assert lines[0]["x"] > lines[0]["lo"] + 0.01
+
+
+def test_a_quote_of_a_running_head_leaves_the_pages_as_they_are(paper):
+    edit(paper, "\\maketitle", "\\markboth{A journal}%\n{The authors}\n\n\\maketitle")
+    service.build(paper)
+    before = [issue["rects"] for issue in built(paper)["issues"].values()], len(built(paper)["pages"])
+    for quote in ("\\markboth{A journal}%", "\\markboth{A journal}%\n{The authors}", "{The authors}"):
+        n = service.open_issue(paper, "agent", "Head", "Is it right?", kind="comment", file="main.tex", quote=quote)
+        service.build(paper)
+        places = {k: issue["rects"] for k, issue in built(paper)["issues"].items() if int(k) < n}
+        assert (list(places.values())[: len(before[0])], len(built(paper)["pages"])) == before
+
+
+def test_a_deleted_text_leaves_its_issue_where_it_was(paper):
+    quote = "More filler text follows the change so the line breaks differ."
+    ((r, *_),) = rects_of(paper, quote)
+    n = draw(paper, r)
+    edit(paper, "More filler text follows the change so the line breaks differ.", "")
+    edit(paper, "\\section{Introduction}", "\\section{Introduction}\nA new paragraph.\n\nAnother one.\n")
+    assert n in [row["issue"] for row in service.build(paper)["orphans"]]
+    issue = shown(paper, n)
+    assert issue["lost"] and issue["rects"][0]["y"] > r["y"] + 0.01  # not the place it was drawn at
+    service.link(paper, n, [])
+    assert n not in [row["issue"] for row in service.build(paper)["orphans"]]
+    assert not shown(paper, n)["lost"] and shown(paper, n)["rects"] == issue["rects"]
+
+
+def test_an_issue_goes_to_all_the_places_that_were_edited_for_it(paper):
+    ((r, *_),) = rects_of(paper, "The first paragraph has no change at all")
+    n = draw(paper, r)
+    service.post(paper, n, "user", "say this in the conclusion as well", "fix")
+    edit(paper, "The paper ends here", "Nothing changed at all. The paper ends here")
+    out = service.build(paper)
+    assert [(row["file"], "Nothing changed" in row["text"]) for row in out["elsewhere"]] == [("main.tex", True)]
+    assert "requote" in service.reply(paper, n, "done")["note"]
+    places: list[Quoted] = [
+        {"file": "main.tex", "quote": "The first paragraph has no change at all"},
+        {"file": "main.tex", "quote": "Nothing changed at all."},
+    ]
+    service.requote(paper, n, places)
+    service.build(paper)
+    issue = shown(paper, n)
+    assert len({r["y"] for r in issue["rects"]}) >= 2 and {r["k"] for r in issue["rects"]} == {"box"}
+    assert len(issue["lines"]) == 2
+    unclear: list[Quoted] = [{"file": "main.tex", "quote": "filler"}]
+    for wrong in ([], unclear):
+        with pytest.raises(Refused):
+            service.requote(paper, n, wrong)
+
+
+def test_an_edit_in_place_needs_nothing_more_from_the_agent(paper):
+    ((r, *_),) = rects_of(paper, "The paper ends here with a sentence")
+    n = draw(paper, r)
+    service.post(paper, n, "user", "say more", "fix")
+    edit(paper, "the agent may comment on.", "the agent may comment on. It says more now.")
+    out = service.build(paper)
+    assert out["elsewhere"] == [] and out["orphans"] == []
+    assert "note" not in service.reply(paper, n, "done")
 
 
 def test_unchanged_sources_do_not_make_a_new_version(paper):

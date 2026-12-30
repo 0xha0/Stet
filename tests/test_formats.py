@@ -76,7 +76,8 @@ class Plain(Format):
         return project.root, round((y - 36) / LINE) + 1
 
     def source_span(self, text, line, printed):
-        return (printed, printed) if printed in text else ("", "")
+        start = text.find(printed)
+        return ((start, start + len(printed)), printed) if start >= 0 else None
 
 
 @pytest.fixture

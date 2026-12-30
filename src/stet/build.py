@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import re
 import shutil
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import formats, matching, store
+from . import formats, matching, passages, store
 from .config import load_project, trusted
 from .errors import BuildError
 from .formats import Format, Place, Typeset
@@ -23,6 +22,7 @@ from .shapes import (
     Guess,
     LooseMark,
     MarkRect,
+    Passage,
     Placement,
     RectKind,
     Span,
@@ -50,21 +50,24 @@ def snapshot(project: Project, texts: dict[str, str]) -> int:
     index, sha = versions(project), source_sha(texts)
     if index and index[-1]["sha"] == sha:
         return index[-1]["version"]
-    blobs = project.dir / "snapshots" / "blobs"
-    files = {rel: sha1(text) for rel, text in texts.items()}
-    for rel, name in files.items():
-        if not (blobs / name).exists():
-            write_file(blobs / name, texts[rel].encode("utf-8"))
+    files = {rel: keep_text(project, text) for rel, text in texts.items()}
     index.append({"version": len(index) + 1, "ts": store.now(), "sha": sha, "files": files})
     write_json(project.dir / "snapshots" / "index.json", index)
     return index[-1]["version"]
 
 
-def version_text(project: Project, version: int, rel: str) -> str | None:
-    entry = next((v for v in versions(project) if v["version"] == version), None)
-    if entry is None or rel not in entry["files"]:
-        return None
-    return (project.dir / "snapshots" / "blobs" / entry["files"][rel]).read_text(encoding="utf-8")
+def keep_text(project: Project, text: str) -> str:
+    """Store the text of a source file; return the name it is found by."""
+    name = sha1(text)
+    blob = project.dir / "snapshots" / "blobs" / name
+    if not blob.exists():
+        write_file(blob, text.encode("utf-8"))
+    return name
+
+
+def kept_text(project: Project, name: str) -> str | None:
+    blob = project.dir / "snapshots" / "blobs" / name
+    return blob.read_text(encoding="utf-8") if name and blob.exists() else None
 
 
 # ---- the document as its author wrote it ----
@@ -84,31 +87,29 @@ def scan_project(project: Project) -> tuple[dict[str, str], list[Mark]]:
     return texts, marks
 
 
-def find_quote(texts: dict[str, str], row: Span) -> Place | None:
-    """Where a quote row stands in the sources: the occurrence nearest its remembered line, however its lines are
-    broken now. A quote that has no text of its own is a point, which stays at its line if the text there is gone."""
-    rel, line = row["file"], row.get("line", 0)
-    if rel not in texts:
-        return None
-    text = texts[rel]
-    found = [m.span() for m in _with_any_breaks(row["text"] or row.get("at", "")).finditer(text)]
-    if found:
-        start, end = min(found, key=lambda span: abs(line_of(text, span[0]) - line)) if line else found[0]
-        return rel, start, end if row["text"] else start
-    if row["text"] or not line:
-        return None
-    starts = [0, *(m.end() for m in re.finditer("\n", text))]
-    start = starts[min(line, len(starts)) - 1]  # the last line if the file is shorter now
-    return rel, start, start
-
-
-def _with_any_breaks(quote: str) -> re.Pattern[str]:
-    """A pattern for the words of a quote with any space between them, but a blank line only where it has one."""
-    parts = re.split(r"(\s+)", quote.strip())
-    one_break = r"(?:[^\S\n]+(?:\n[^\S\n]*)?|\n[^\S\n]*)"  # each space can match in one way only: a long quote is quick
-    gaps = [r"\s+" if gap.count("\n") > 1 else one_break for gap in parts[1::2]]
-    words = [re.escape(word) for word in parts[::2]]
-    return re.compile("".join(word + gap for word, gap in zip(words, [*gaps, ""], strict=True)) or r"(?!)")
+def follow_quotes(
+    project: Project, texts: dict[str, str], quotes: list[Span], issues: dict[int, Thread]
+) -> tuple[list[Span], dict[int, Place]]:
+    """The quotes as they read in the sources now, and where each stands, by its position. A quote is followed from the
+    text its row was written for. One that the agent is working on takes in what was added beside it."""
+    last = next((v["files"] for v in versions(project)[-1:]), {})  # for rows of earlier releases, which do not name it
+    working = {n for n, issue in issues.items() if issue["turn"] == "agent"}
+    prose = format_of(project).prose
+    edits: dict[tuple[str, str], passages.Edit | None] = {}
+    rows, found = [], {}
+    for i, row in enumerate(quotes):
+        rel = row["file"]
+        if rel not in texts:
+            rows.append(passages.lost(row))
+            continue
+        of = row.get("of") or last.get(rel, "")
+        if (rel, of) not in edits:
+            old = kept_text(project, of)
+            edits[rel, of] = None if old is None else passages.Edit(old, texts[rel], prose)
+        row, (start, end) = passages.find(texts[rel], row, edits[rel, of], grow=row["issue"] in working)
+        rows.append(row)
+        found[i] = rel, start, end
+    return rows, found
 
 
 # ---- where things stand on the pages ----
@@ -190,7 +191,7 @@ class Scan:
     orphans: list[Span]
     guessed: list[int]
     quotes: list[Span]
-    found: dict[int, Place]  # position in `quotes` -> its place in the texts
+    found: dict[int, Place]  # position in `quotes` -> its place in the texts; where it was, for a text that is gone
     issues: dict[int, Thread]
 
     def marks_of(self, n: int) -> list[Mark]:
@@ -200,9 +201,14 @@ class Scan:
         """The positions of an issue's quotes."""
         return [i for i, row in enumerate(self.quotes) if row["issue"] == n]
 
+    @property
+    def gone(self) -> list[Span]:
+        """The marks and quotes whose text is not in the document any more."""
+        return self.orphans + [row for row in self.quotes if row.get("gone")]
+
     def lost(self, n: int) -> bool:
         """Whether some of the text of an issue is gone."""
-        return any(i not in self.found for i in self.quotes_of(n)) or any(row["issue"] == n for row in self.orphans)
+        return any(row["issue"] == n for row in self.gone)
 
     def issue_of(self, span: str) -> int | None:
         """The issue of a span as `Typeset` names it."""
@@ -225,17 +231,12 @@ def scan_for_build(project: Project) -> Scan:
     texts, marks = scan_project(project)
     if project.root not in texts:
         raise BuildError(f"root file {project.root!r} not found under {project.source}")
-    version = snapshot(project, texts)
-    spans = store.read_spans(project)
+    spans, issues = store.read_spans(project), store.issues(project)
     owner, orphans, guessed = matching.assign(marks, texts, spans)
-    quotes = store.quotes(spans)
-    found = {i: place for i, row in enumerate(quotes) if (place := find_quote(texts, row))}
-    for i, (rel, start, _) in found.items():
-        quotes[i]["file"], quotes[i]["line"] = rel, line_of(texts[rel], start)
+    quotes, found = follow_quotes(project, texts, store.quotes(spans), issues)
     store.save_spans(project, marks, texts, owner, orphans, quotes)
-    return Scan(
-        version, texts, marks, owner, [row for row, _ in orphans], guessed, quotes, found, store.issues(project)
-    )
+    version = snapshot(project, texts)
+    return Scan(version, texts, marks, owner, [row for row, _ in orphans], guessed, quotes, found, issues)
 
 
 def build(project: Project) -> BuildData:
@@ -275,7 +276,7 @@ def page_data(project: Project, scan: Scan, made: Typeset) -> BuildData:
         photos = old["photos"]
     else:
         photos = photographs(rendered_pdf(project, sha), made.figures, rendering)
-    gone = [row for i, row in enumerate(scan.quotes) if i not in scan.found]
+    working = any(issue["turn"] == "agent" for issue in scan.issues.values())
     return {
         "layout": LAYOUT,
         **rendering,
@@ -284,9 +285,10 @@ def page_data(project: Project, scan: Scan, made: Typeset) -> BuildData:
         "source_sha": source_sha(scan.texts),
         "issues": placed,
         "unassigned": [loose_mark(scan, made, m) for m in scan.marks if m.index not in scan.owner],
-        "orphans": scan.orphans + gone,
+        "orphans": scan.gone,
         "guessed": [guess(scan, m) for m in scan.marks if m.index in scan.guessed],
         "unplaced": sorted({n for span in made.unplaced if (n := scan.issue_of(span)) is not None}),
+        "elsewhere": edits_elsewhere(project, scan, placed, old["version"]) if old and working else [],
         "photos": photos,
     }
 
@@ -353,6 +355,26 @@ def read_data(project: Project) -> BuildData | None:
     """What the last build found out; None as well if that was written in another layout: then a build is due."""
     data = read_json(project.cache / "data.json", None)
     return data if data and data.get("layout") == LAYOUT else None
+
+
+def edits_elsewhere(project: Project, scan: Scan, placed: dict[str, Placement], since: int) -> list[Passage]:
+    """The passages that were edited after a version and that no issue and no loose mark stands on."""
+    before = next((v["files"] for v in versions(project) if v["version"] == since), None)
+    if before is None:
+        return []
+    taken = [lines for place in placed.values() for lines in place["lines"]]
+    taken += [(m.file, m.line, m.line) for m in scan.marks if m.index not in scan.owner]
+    out: list[Passage] = []
+    for rel, new in scan.texts.items():
+        name = before.get(rel, "")
+        if name == sha1(new):
+            continue
+        lines = new.splitlines()
+        for lo, hi in passages.Edit(kept_text(project, name) or "", new).changed():
+            text = "\n".join(lines[lo - 1 : hi]).strip()
+            if text and not any(file == rel and first <= hi and lo <= last for file, first, last in taken):
+                out.append({"file": rel, "line": lo, "text": text[:EXCERPT]})
+    return out
 
 
 def is_stale(project: Project, data: BuildData) -> bool:

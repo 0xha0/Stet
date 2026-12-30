@@ -36,6 +36,9 @@ them; list arguments are JSON). This page is about what takes judgement.
 - Read the whole round of an issue before acting; `get_issue` gives earlier ones when the latest reply refers to them.
 - Keep the author's markup convention: new text inside the macro the rules call `added`, old text inside the one they
   call `removed`.
+- The place an issue shows is where the author looks for your edit. Text you reword in place is followed by itself. If
+  you edited another place for an issue, or more than one, `requote` it to all of them after the edit and before
+  `build`; a box the author drew then stands there. An issue you only discussed keeps its place.
 - Settle what `build` reports before you reply.
 
 ## Proposing instead of editing

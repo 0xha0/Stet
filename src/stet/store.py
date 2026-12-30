@@ -300,8 +300,9 @@ def _turn(last: Entry | None, closed: bool, changed: bool) -> Turn:
 # A row of spans.json is {"issue", "file", "macro", "text"}. With a macro it is a mark: a call of that macro
 # around that text. Every mark of the document has a row, in reading order, with the issue that owns it or
 # none; that order is what lets a mark be found again among others with the same text. Without a macro the
-# row is a quote: plain source text, found by searching for it ("line" says near where; a quote with empty
-# text stands at the text "at").
+# row is a quote: plain source text. "start" is its place in the text of the file that has the hash "of", from which
+# later builds follow it; "line" is the line there. A quote whose text was deleted is "gone": it keeps the text, and
+# stands in front of the words "at", as does one with empty text.
 
 
 def read_spans(project: Project) -> list[Span]:
