@@ -33,33 +33,104 @@ you accept. The letters also stand for **S**hared **T**eX **E**diting **T**hread
 Your files are typeset in a copy. Stet itself changes a document in one case only: when you accept or reject a change
 and the agent takes its markup out.
 
-## Quick start
+## Install
 
-Pick the way that fits your machine:
+Stet typesets with the TeX Live on your computer, with your packages, fonts and latexmk configuration.
+
+| | |
+|---|---|
+| **[Windows](#windows)** | one command in PowerShell |
+| **[macOS](#macos)** | two commands in the terminal |
+| **[Linux](#linux)** | two commands in the terminal |
+| [Docker](#docker) | for a server, or for documents you do not trust |
+
+### Windows
+
+1. **Install [TeX Live](https://tug.org/texlive/windows.html)**, if you do not have it. The full installation takes an
+   hour or more. Stet is tested with TeX Live only; MiKTeX and CTeX are not supported yet.
+2. **Install Stet.** Open *PowerShell* from the Start menu, paste this line and press Enter:
+
+   ```powershell
+   powershell -ExecutionPolicy ByPass -c "irm https://github.com/0xha0/Stet/releases/latest/download/install.ps1 | iex"
+   ```
+
+   It installs Stet for you alone, without administrator rights, and [uv](https://docs.astral.sh/uv/) if you do not have
+   it ([the script](install.ps1)).
+3. **Open *Stet* from the Start menu.** A window with the log appears, and the page opens in your browser. Stet runs until
+   you close that window.
+
+Neither Docker nor WSL is needed. Run your agent on Windows too: a path such as `C:\Users\you\my-paper` then means the
+same to the agent and to Stet.
+
+<details>
+<summary>If something does not work</summary>
+
+| | |
+|---|---|
+| `latexmk was not found` | TeX Live is missing, or was installed while Stet was running. Close Stet and open it again. |
+| `pdfinfo was not found` | Your TeX Live is not a full installation. Run `tlmgr install wintools`. |
+| `stet` is not recognized | Open a new PowerShell window. |
+| Your papers and your agent are in WSL | Install Stet inside WSL as on [Linux](#linux). The page opens in the browser of Windows all the same. |
+
+</details>
+
+### macOS
+
+Needs [Homebrew](https://brew.sh) and [MacTeX](https://tug.org/mactex/).
+
+```bash
+brew install uv poppler
+uv tool install "stet @ https://github.com/0xha0/Stet/releases/latest/download/stet.tar.gz"
+```
+
+Then start it, which also opens the page:
+
+```bash
+stet serve --open
+```
+
+If the shell does not find `stet`, run `uv tool update-shell` and open a new terminal.
+
+### Linux
+
+Needs a TeX Live with `latexmk`, [uv](https://docs.astral.sh/uv/getting-started/installation/), and poppler
+(`apt install poppler-utils` or `dnf install poppler-utils`).
+
+```bash
+uv tool install "stet @ https://github.com/0xha0/Stet/releases/latest/download/stet.tar.gz"
+stet serve --open
+```
+
+### Update or remove
+
+Close Stet first. On Windows, run the command of step 2 again. On macOS and Linux:
+
+```bash
+uv tool install --force --refresh-package stet "stet @ https://github.com/0xha0/Stet/releases/latest/download/stet.tar.gz"
+```
+
+`uv tool uninstall stet` removes it; on Windows also delete *Stet* from the Start menu. The reviews stay beside your
+documents, in the folder `.review` of each.
+
+### Docker
+
+The images are for Linux containers, and a document has to have the same path on the host and in the container. That works
+on Linux and macOS; on Windows, take [the way above](#windows).
 
 | You have | Use | Image |
 |---|---|---|
-| macOS or Linux with TeX Live | [your own TeX Live, no container](#with-your-own-tex-live) | no image |
-| Linux with TeX Live, and Docker | [the light image](#the-light-image) with your TeX Live mounted | 0.6 GB |
 | Docker only, or a server | [the full image](#the-full-image), which brings TeX Live along | 9.7 GB |
+| Linux with TeX Live, and Docker | [the light image](#the-light-image) with your TeX Live mounted | 0.6 GB |
 
-In all three cases the page is then at **<http://localhost:6281>**.
-
-### With your own TeX Live
-
-Needs [uv](https://docs.astral.sh/uv/), Node.js 22.12 or later, poppler, and a TeX Live or MacTeX with `latexmk`.
+#### The full image
 
 ```bash
-brew install uv node poppler        # macOS; on Linux take them from your distribution
 git clone https://github.com/0xha0/Stet.git && cd Stet
-(cd frontend && npm ci && npm run build)
-uv run stet serve
+cp .env.example .env                             # set STET_DOCS
+docker compose up -d --build
 ```
 
-Stet finds `latexmk` on your `PATH` and in `/Library/TeX/texbin`. Documents are typeset with
-your packages, your fonts and your own latexmk configuration.
-
-### The light image
+#### The light image
 
 The container has everything but TeX, and reads the TeX Live of the host.
 
@@ -81,18 +152,11 @@ docker compose up -d --build
 ```
 
 - **For Linux hosts only.** The TeX Live of a Mac or of Windows holds programs for that system, which a container cannot
-  run. On a Mac, take the first way.
+  run. On a Mac, install Stet [without Docker](#macos).
 - It has to be a TeX Live from [tug.org](https://tug.org/texlive/), in one folder. The packages of a distribution
-  (`apt install texlive`) are spread over the system and cannot be mounted; take the first way or the full image.
+  (`apt install texlive`) are spread over the system and cannot be mounted; install Stet [without Docker](#linux) or
+  take the full image.
 - The folder is mounted read-only. Fonts installed elsewhere on the host are not visible in the container.
-
-### The full image
-
-```bash
-git clone https://github.com/0xha0/Stet.git && cd Stet
-cp .env.example .env                             # set STET_DOCS
-docker compose up -d --build
-```
 
 <details>
 <summary>Settings and updates of both images</summary>
@@ -119,8 +183,8 @@ After an update, run `docker compose up -d --build` again. Connected agents and 
    ```
 
 2. **Tell it which document to review.** Step 2 on the same page writes the request for you. To try Stet first, take the
-   paper in [`examples/cache-paper`](examples/cache-paper). The agent looks at how you mark changes and asks whether it
-   understood your macros correctly.
+   [example paper](https://github.com/0xha0/Stet/releases/latest/download/cache-paper.zip) and unpack it.
+   The agent looks at how you mark changes and asks whether it understood your macros correctly.
 3. **Read and answer** in the page:
 
    | You say | The agent |

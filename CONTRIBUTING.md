@@ -13,6 +13,8 @@ uv sync
 cd frontend && npm ci && npm run build
 ```
 
+`uv run stet serve` then runs Stet from the sources.
+
 To work on the pages, run a service with sample documents on another port than the one you review with, and Vite beside it:
 
 ```bash
@@ -40,9 +42,16 @@ cd frontend && npm run check && npm test
   why.
 - `uv run ruff format` and `npm run format` write the format; lines are at most 120 characters.
 - A fix comes with a test that fails without it.
+- Stet runs on Linux, macOS and Windows, and CI tests Linux and Windows. What Windows does its own way stands in
+  `src/stet/system.py`; a path inside a document is written with `/` everywhere.
 - Every word of the pages stands in `src/stet/web/locales/`; a new message needs all languages.
 - Comments say what the code does now. Commit messages follow
   [Conventional Commits](https://www.conventionalcommits.org).
 - Sample texts are invented. Please do not add parts of real papers or reviews.
+
+## Releasing
+
+Set `version` in `pyproject.toml`, run `uv lock`, and push a tag `v<version>`. CI packs Stet with its built pages, installs
+it on Windows from `install.ps1`, and publishes the release.
 
 By sending a change you agree that it is published under the [Apache License 2.0](LICENSE).
