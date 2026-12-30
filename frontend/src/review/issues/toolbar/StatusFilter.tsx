@@ -17,7 +17,10 @@ export function StatusFilter({
   const choices = FILTERS.map((key) => ({
     key,
     content: (
-      <span className={cx(styles.choice, !browsed?.counts[key] && styles.none, key === value && styles.on)} data-turn={key}>
+      <span
+        className={cx(styles.choice, !browsed?.counts[key] && styles.none, key === value && styles.on)}
+        data-turn={key}
+      >
         <span className={styles.count} data-news={browsed?.newsIn.has(key) || undefined}>
           {browsed?.counts[key]}
         </span>

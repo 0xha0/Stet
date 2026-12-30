@@ -7,7 +7,9 @@ import { Entry } from "./Entry";
 function drawn(over: Partial<Said>): string {
   const none = () => {};
   const said = entry({ actor: "user", ts: "", text: "", ...over });
-  const { container } = render(<Entry entry={said} since={0} news={false} folded={false} question onDiff={none} onUnfold={none} />);
+  const { container } = render(
+    <Entry entry={said} since={0} news={false} folded={false} question onDiff={none} onUnfold={none} />,
+  );
   return container.textContent!;
 }
 

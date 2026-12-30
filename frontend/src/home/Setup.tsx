@@ -80,9 +80,9 @@ function HandOver({ met, root }: { met: boolean; root: string }) {
   const [folder, setFolder] = useState("");
   // Windows copies a path in quotes
   const path = folder
-      .trim()
-      .replace(/^"|"$/g, "")
-      .replace(/[\\/]+$/, "");
+    .trim()
+    .replace(/^"|"$/g, "")
+    .replace(/[\\/]+$/, "");
   const outside = Boolean(root) && path.startsWith("/") && path !== root && !path.startsWith(`${root}/`);
   return (
     <Step sign="2" title={t("home.hand")}>
