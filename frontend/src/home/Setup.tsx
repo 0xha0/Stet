@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { cx } from "../shared/cx";
 import { shortTime, t } from "../shared/i18n";
+import { runsOn } from "../shared/system";
 import type { Overview } from "../shared/types";
 import { Button } from "../ui/Button";
 import { CopyBox } from "../ui/CopyBox";
@@ -69,10 +70,19 @@ function Connect({ seen, just }: { seen: string | null; just: boolean }) {
   );
 }
 
+function example(root: string) {
+  if (root) return `${root}/my-paper`;
+  return runsOn("Windows") ? "C:\\Users\\you\\my-paper" : "/Users/you/my-paper";
+}
+
 /** `met`: an assistant is connected. `root`: the folder every document must be under; empty if any will do. */
 function HandOver({ met, root }: { met: boolean; root: string }) {
   const [folder, setFolder] = useState("");
-  const path = folder.trim().replace(/\/+$/, "");
+  // Windows copies a path in quotes
+  const path = folder
+      .trim()
+      .replace(/^"|"$/g, "")
+      .replace(/[\\/]+$/, "");
   const outside = Boolean(root) && path.startsWith("/") && path !== root && !path.startsWith(`${root}/`);
   return (
     <Step sign="2" title={t("home.hand")}>
@@ -80,7 +90,7 @@ function HandOver({ met, root }: { met: boolean; root: string }) {
       <div className={styles.folder}>
         <TextInput
           aria-label={t("home.hand.folder")}
-          placeholder={`${root || "/Users/you"}/my-paper`}
+          placeholder={example(root)}
           value={folder}
           onChange={(event) => setFolder(event.target.value)}
         />

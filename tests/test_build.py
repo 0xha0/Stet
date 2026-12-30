@@ -1,8 +1,8 @@
 import asyncio
+import csv
 import json
 import re
 import signal
-import socket
 import struct
 import subprocess
 import sys
@@ -16,7 +16,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from conftest import PAPER_RULES, built, drawn_box, edit, needs_tex
+from conftest import PAPER_RULES, built, drawn_box, edit, free_port, needs_tex
 from stet import build as builder
 from stet import cli, config, service, store, util
 from stet.errors import BuildError, Refused
@@ -151,7 +151,7 @@ def test_a_confirmed_issue_reopens_only_when_its_own_text_changes(paper, claim):
 def test_resolving_marks_edits_the_source_and_keeps_the_issue_closed(paper, claim):
     service.post(paper, claim, "user", "", "ok")
     assert service.resolve_marks(paper, claim, "added") == {"issue": claim, "files": ["main.tex"], "marks_resolved": 2}
-    text = (paper.source / "main.tex").read_text()
+    text = (paper.source / "main.tex").read_text(encoding="utf-8")
     assert "The old claim was too strong." not in text and "\\revised{The new" not in text and "The new\nclaim" in text
     out = service.build(paper)
     assert len(out["unassigned"]) == 5 and out["orphans"] == []
@@ -172,9 +172,10 @@ def test_resolving_marks_edits_the_source_and_keeps_the_issue_closed(paper, clai
 @pytest.mark.parametrize("encoding", ["utf-8", "latin-1"])
 def test_resolving_marks_leaves_every_other_byte(paper, encoding):
     root = paper.source / "main.tex"
-    text = root.read_text().replace("\\maketitle", "\\maketitle caf\xe9")
+    text = root.read_text(encoding="utf-8").replace("\\maketitle", "\\maketitle caf\xe9")
     root.write_bytes(text.replace("\n", "\r\n", 15).encode(encoding))  # and the line ends are mixed
     root.chmod(0o640)
+    mode = root.stat().st_mode
     marks = [m for m in build_marks(paper) if m.file == "main.tex"]
     n = service.open_issue(paper, "agent", "t", "x", marks=[marks[0].key, marks[-1].key])
     before = root.read_bytes()
@@ -182,7 +183,7 @@ def test_resolving_marks_leaves_every_other_byte(paper, encoding):
     old, new = (content.split(b"\r\n") for content in (before, root.read_bytes()))
     changed = [(a, b) for a, b in zip(old, new, strict=True) if a != b]
     assert len(changed) == 2 and all(b"\\" in a for a, _ in changed)
-    assert "caf\xe9".encode(encoding) in root.read_bytes() and root.stat().st_mode & 0o777 == 0o640
+    assert "caf\xe9".encode(encoding) in root.read_bytes() and root.stat().st_mode == mode
 
 
 def test_marks_are_resolved_in_a_file_with_old_line_ends(paper):
@@ -199,7 +200,7 @@ def test_a_confirmed_deletion_stays_closed_after_it_is_resolved(paper):
     service.build(paper)
     service.post(paper, n, "user", "", "ok")
     service.resolve_marks(paper, n, "added")
-    assert "an unneeded remark" not in (paper.source / "sections/method.tex").read_text()
+    assert "an unneeded remark" not in (paper.source / "sections/method.tex").read_text(encoding="utf-8")
     service.build(paper)
     issue = shown(paper, n)
     assert (issue["turn"], issue["lost"], issue["file"], bool(issue["rects"])) == (
@@ -212,7 +213,7 @@ def test_a_confirmed_deletion_stays_closed_after_it_is_resolved(paper):
 
 def test_rejecting_marks_puts_the_old_text_back(paper, claim):
     service.resolve_marks(paper, claim, "removed")
-    text = " ".join((paper.source / "main.tex").read_text().split())
+    text = " ".join((paper.source / "main.tex").read_text(encoding="utf-8").split())
     assert "The old claim was too strong. More filler" in text and "stated with its condition" not in text
 
 
@@ -349,7 +350,10 @@ def test_a_drawn_box_moves_with_its_text(paper):
 
 def test_unchanged_sources_do_not_make_a_new_version(paper):
     assert [service.build(paper)["version"], service.build(paper)["version"]] == [1, 1]
-    assert json.loads((paper.dir / "snapshots" / "index.json").read_text())[0]["files"].keys() == read(paper).keys()
+    assert (
+        json.loads((paper.dir / "snapshots" / "index.json").read_text(encoding="utf-8"))[0]["files"].keys()
+        == read(paper).keys()
+    )
     view = service.view(paper)
     assert (view["built_at"], view["events"]) == (service.meta(paper)["built_at"], service.meta(paper)["events"])
 
@@ -422,7 +426,7 @@ def test_an_issue_with_replies_is_not_dropped(paper, claim):
 def test_linking_marks_drops_what_the_issue_lost(paper, claim):
     main = paper.source / "main.tex"
     (added,) = [row["text"] for row in store.read_spans(paper) if row["issue"] == claim and row["macro"] == "revised"]
-    main.write_text(re.sub(r"\\revised\{The new\s+claim[^}]*\}", "", main.read_text()))
+    main.write_text(re.sub(r"\\revised\{The new\s+claim[^}]*\}", "", main.read_text(encoding="utf-8")))
     assert [row["text"] for row in service.build(paper)["orphans"]] == [added]
     assert shown(paper, claim)["lost"]
     service.link(paper, claim, [])
@@ -611,31 +615,36 @@ def test_a_failed_build_names_the_files_of_the_document(paper):
 def test_a_folder_whose_file_is_input_later_is_not_written_to(paper):
     part = paper.source / "parts" / "one.tex"
     part.parent.mkdir()
-    part.write_text("One \\revised{marked} line.\n")
+    part.write_text("One \\revised{marked} line.\n", encoding="utf-8")
     service.build(paper)
     edit(paper, "\\maketitle", "\\maketitle \\input{parts/one}")
     service.build(paper)
-    assert part.read_text() == "One \\revised{marked} line.\n"
-    assert "\\trpos" in (paper.work / "parts" / "one.tex").read_text()
+    assert part.read_text(encoding="utf-8") == "One \\revised{marked} line.\n"
+    assert "\\trpos" in (paper.work / "parts" / "one.tex").read_text(encoding="utf-8")
 
 
 def test_files_outside_the_folder_are_not_changed(paper):
     shared = paper.source.parent / "shared"
     shared.mkdir()
-    (shared / "s.tex").write_text("A \\revised{shared} text.\n")
+    (shared / "s.tex").write_text("A \\revised{shared} text.\n", encoding="utf-8")
     (shared / "link").symlink_to(paper.source)
     edit(paper, "\\maketitle", f"\\maketitle \\input{{{shared}/s.tex}}")
     service.build(paper)
     edit(paper, f"{shared}/s.tex", "../shared/s.tex")
     with pytest.raises(BuildError, match="Files above the document's folder"):
         service.build(paper)
-    assert (shared / "s.tex").read_text() == "A \\revised{shared} text.\n"
+    assert (shared / "s.tex").read_text(encoding="utf-8") == "A \\revised{shared} text.\n"
     assert (shared / "link").readlink() == paper.source and len(list(shared.iterdir())) == 2
+
+
+def writes(path):
+    """A latexmk configuration that leaves a file behind."""
+    return f"open(my $file, '>', '{path.as_posix()}');\n"
 
 
 @pytest.mark.parametrize("name", typeset.RC_FILES)
 def test_the_documents_own_latexmkrc_runs_only_if_the_user_trusts_it(paper, tmp_path, name):
-    (paper.source / name).write_text(f"system('touch {tmp_path}/ran');\n")
+    (paper.source / name).write_text(writes(tmp_path / "ran"), encoding="utf-8")
     service.build(paper)
     assert not (tmp_path / "ran").exists()
     edit(paper, "\\maketitle", "\\maketitle \\undefinedmacro")
@@ -650,36 +659,45 @@ def test_the_documents_own_latexmkrc_runs_only_if_the_user_trusts_it(paper, tmp_
 
 def test_a_configuration_the_document_wrote_itself_is_not_run(paper, tmp_path):
     service.build(paper)
-    (paper.work / "latexmkrc").write_text(f"system('touch {tmp_path}/ran');\n")
+    (paper.work / "latexmkrc").write_text(writes(tmp_path / "ran"), encoding="utf-8")
     edit(paper, "The paper ends here", "The paper ends there")
     service.build(paper)
     assert not (tmp_path / "ran").exists()
 
 
+def typesetters():
+    """The programs that typeset something now, by their process numbers."""
+    if sys.platform == "win32":
+        listed = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True).stdout
+        rows = [(row[1], "", row[0]) for row in csv.reader(listed.splitlines()) if len(row) > 1]
+    else:
+        listed = subprocess.run(["ps", "-A", "-o", "pid=,stat=,comm="], capture_output=True, text=True).stdout
+        rows = [line.split(None, 2) for line in listed.splitlines()]
+    return {pid for pid, state, name in rows if re.search("latex|perl", name) and state[:1] != "Z"}  # Z: it has ended
+
+
 def test_a_build_without_an_end_is_stopped(paper, monkeypatch):
-    started, popen = [], subprocess.Popen
-    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: started.append(popen(*a, **k)) or started[-1])
     monkeypatch.setattr(util, "TIME_LIMIT", 3)
     edit(paper, "\\maketitle", "\\maketitle \\def\\again{\\again}\\again")
-    with pytest.raises(BuildError, match="was stopped"):
-        service.build(paper)
-    listed = popen(["ps", "-A", "-o", "pgid=,stat="], stdout=subprocess.PIPE, text=True).communicate()[0]
-    running = {group for group, state in map(str.split, listed.splitlines()) if state[0] != "Z"}  # Z: it has ended
-    assert len(started) == 1 and str(started[0].pid) not in running
-
-
-def children(pid):
-    listed = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout
-    return [int(child) for child, parent in map(str.split, listed.splitlines()) if int(parent) == pid]
+    before = typesetters()
+    with ThreadPoolExecutor(1) as pool:
+        build = pool.submit(service.build, paper)
+        while not (started := typesetters() - before) and not build.done():
+            time.sleep(0.05)
+        with pytest.raises(BuildError, match="was stopped"):
+            build.result()
+    assert started and not typesetters() - before
 
 
 def test_the_service_stops_at_once_during_a_build(paper):
     edit(paper, "\\maketitle", "\\maketitle \\def\\again{\\again}\\again")
     config.register(paper)
-    with socket.socket() as free:
-        free.bind(("127.0.0.1", 0))
-        port = free.getsockname()[1]
-    run = subprocess.Popen([sys.executable, "-m", "stet.cli", "serve", "--port", str(port)], stderr=subprocess.PIPE)
+    port = free_port()
+    windows = sys.platform == "win32"  # where only a group of its own can be sent such a signal
+    flags = subprocess.CREATE_NEW_PROCESS_GROUP if sys.platform == "win32" else 0
+    cmd = [sys.executable, "-m", "stet.cli", "serve", "--port", str(port)]
+    before = typesetters()
+    run = subprocess.Popen(cmd, stderr=subprocess.PIPE, creationflags=flags)
     build = urllib.request.Request(f"http://127.0.0.1:{port}/p/{paper.slug}/build", b"{}")
     with ThreadPoolExecutor() as pool:
 
@@ -694,11 +712,11 @@ def test_the_service_stops_at_once_during_a_build(paper):
             return 0
 
         answer = pool.submit(ask)
-        while not (started := children(run.pid)) and not answer.done():
+        while not (started := typesetters() - before) and not answer.done():
             time.sleep(0.05)
-        run.send_signal(signal.SIGINT)
-        assert run.wait(timeout=10) == 0 and answer.result() == 422
-    assert started and not set(started) & set(children(1) + children(run.pid))
+        run.send_signal(signal.CTRL_BREAK_EVENT if sys.platform == "win32" else signal.SIGINT)
+        assert (run.wait(timeout=10) == 0 or windows) and answer.result() == 422
+    assert started and not typesetters() - before
 
 
 def test_a_missing_program_is_named(paper, monkeypatch):

@@ -46,7 +46,7 @@ class Plain(Format):
         return {"files": list(self.read(project))}
 
     def read(self, project):
-        return {project.root: (project.source / project.root).read_text()}
+        return {project.root: (project.source / project.root).read_text(encoding="utf-8")}
 
     def marks(self, text, rules, file=""):
         found = []
@@ -84,7 +84,9 @@ def plain(tmp_path, monkeypatch):
     monkeypatch.setattr(formats, "FORMATS", [*formats.FORMATS, Plain()])
     source = tmp_path / "notes"
     source.mkdir()
-    (source / "notes.txt").write_text("The first line.\nHere is +a new word+ to read.\nThe last line.\n")
+    (source / "notes.txt").write_text(
+        "The first line.\nHere is +a new word+ to read.\nThe last line.\n", encoding="utf-8"
+    )
     return config.resolve_project(
         config.create_project(str(source), "notes.txt", "Notes", "", [{"macro": "+", "args": ["added"]}])
     )
@@ -107,7 +109,7 @@ def test_a_document_of_another_format_goes_through_a_whole_review(plain):
     drawn = store.issues(plain)[noted]
     assert (drawn["title"], drawn_box(plain, noted)["line"]) == ("The first line.", 1)
     service.resolve_marks(plain, n, "added")
-    assert "Here is a new word to read." in (plain.source / "notes.txt").read_text()
+    assert "Here is a new word to read." in (plain.source / "notes.txt").read_text(encoding="utf-8")
     service.build(plain)
     assert service.view(plain).get("viewer") == "pages" and not issues[quoted]["lost"]
     assert build.is_stale(plain, built(plain)) is False

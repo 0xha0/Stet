@@ -17,7 +17,7 @@
  "close": "关闭",
  "copy": "复制",
  "copy.done": "已复制",
- "copy.manual": "请按 ⌘C",
+ "copy.manual": "请按 {key}",
  "status.user": "待审阅",
  "status.agent": "处理中",
  "status.hold": "待定",

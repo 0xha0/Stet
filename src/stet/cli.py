@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import inspect
+import io
 import json
 import sys
 import typing
@@ -30,11 +31,15 @@ def _add_tool(commands: argparse._SubParsersAction, tool: FunctionType) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # on Windows a pipe would get the encoding of the system's language
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="stet", description=__doc__)
     commands = parser.add_subparsers(dest="cmd", required=True)
     serve_args = commands.add_parser("serve", help="run the page and the MCP service")
     serve_args.add_argument("--host", default=DEFAULT_HOST, help="address to listen on; 0.0.0.0 inside a container")
     serve_args.add_argument("--port", type=int, default=DEFAULT_PORT)
+    serve_args.add_argument("--open", action="store_true", help="open the page in the browser")
     commands.add_parser("register", help="add an existing project directory to the service").add_argument("project_dir")
     trust_help = "let the build of a document run the document's own latexmkrc"
     commands.add_parser("trust", help=trust_help).add_argument("project")
@@ -46,7 +51,7 @@ def main(argv: list[str] | None = None) -> int:
         if cmd == "serve":
             from .server import serve  # the MCP stack is only needed here
 
-            serve(args["host"], args["port"])
+            serve(args["host"], args["port"], args["open"])
             return 0
         if cmd == "trust":
             config.trust(config.resolve_project(args["project"]))

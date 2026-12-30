@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -50,10 +51,13 @@ class Project:
         return Path(self.root).stem
 
     def save(self) -> None:
-        rel = os.path.relpath(self.source, self.dir)
+        source = str(self.source)
+        with contextlib.suppress(ValueError):  # it is on another drive of Windows
+            near = Path(os.path.relpath(self.source, self.dir)).as_posix()
+            source = source if near.startswith("../..") else near
         lines = [
             f"title = {json.dumps(self.title, ensure_ascii=False)}",
-            f"source = {json.dumps(str(self.source) if rel.startswith('../..') else rel, ensure_ascii=False)}",
+            f"source = {json.dumps(source, ensure_ascii=False)}",
             f"root = {json.dumps(self.root, ensure_ascii=False)}",
             f"engine = {json.dumps(self.engine)}",
         ]

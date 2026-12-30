@@ -232,7 +232,7 @@ def test_the_project_lock_keeps_other_programs_out(paper):
     """The commands and the service change the same files."""
     pipe = subprocess.PIPE
     with subprocess.Popen([sys.executable, "-c", HOLDS, str(paper.dir)], stdin=pipe, stdout=pipe) as other:
-        assert other.stdout and other.stdout.readline() == b"held\n"
+        assert other.stdout and other.stdout.readline().strip() == b"held"
         with ThreadPoolExecutor(1) as pool:
             opened = pool.submit(store.open_issue, paper, "agent", "change", "t")
             with pytest.raises(TimeoutError):

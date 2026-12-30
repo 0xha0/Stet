@@ -2,30 +2,24 @@
 
 from __future__ import annotations
 
-import contextlib
-import fcntl
 import hashlib
 import json
 import os
-import posixpath
 import shutil
-import signal
 import subprocess
 import threading
-import time
 import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import Any
 
 from .errors import BuildError, Refused
+from .system import TOOL_DIRS, Program, locked, patiently
 
 TIME_LIMIT = 600  # seconds one run of a program may take
 STOPPED = "Stet was stopped while it typeset the document"
-TOOL_DIRS = ("/Library/TeX/texbin", "/opt/homebrew/bin", "/usr/local/bin")
-KILL_TRIES = 20
-_RUNNING: set[int] = set()  # process groups of the programs that run now
+_RUNNING: set[Program] = set()  # the programs that run now
 _STOPPED = threading.Event()  # set when the service goes down
 _THREADS: dict[str, threading.RLock] = {}
 _HELD: dict[str, int] = {}
@@ -33,7 +27,7 @@ _HELD: dict[str, int] = {}
 
 def read_json(path: Path, default: Any) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(patiently(lambda: path.read_text(encoding="utf-8")))
     except FileNotFoundError:
         return default
     except ValueError as exc:
@@ -48,7 +42,7 @@ def write_file(path: Path, content: bytes) -> None:
         new.write_bytes(content)
         if path.exists():
             shutil.copymode(path, new)
-        new.replace(path)
+        patiently(lambda: new.replace(path))
     finally:
         new.unlink(missing_ok=True)
 
@@ -83,8 +77,7 @@ def hold(path: Path) -> Generator[None]:
             yield
             return
         path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("w") as fh:
-            fcntl.flock(fh, fcntl.LOCK_EX)
+        with path.open("a") as fh, locked(fh):
             _HELD[key] = 1
             try:
                 yield
@@ -97,8 +90,9 @@ def sha1(data: str | bytes) -> str:
 
 
 def tool_env() -> dict[str, str]:
-    """The environment with the usual TeX and poppler locations on PATH."""
-    env = dict(os.environ)
+    """The environment with the usual TeX and poppler locations on PATH. On Windows a program is also looked for in
+    the folder it is called from, where a document could bring one along; the variable turns that off."""
+    env = os.environ | {"NoDefaultCurrentDirectoryInExePath": "1"}
     env["PATH"] = os.pathsep.join([*(d for d in TOOL_DIRS if Path(d).is_dir()), env.get("PATH", "")])
     return env
 
@@ -114,26 +108,26 @@ def run_tool(
     started never outlive this call."""
     if _STOPPED.is_set():
         raise BuildError(STOPPED)
-    pipe = subprocess.PIPE
     try:
-        run = subprocess.Popen(cmd, cwd=cwd, env=env or tool_env(), stdout=pipe, stderr=pipe, start_new_session=True)
+        program = Program(cmd, cwd, env or tool_env())
     except FileNotFoundError as exc:
-        if exc.filename != cmd[0]:  # the folder to run it in is gone
+        if exc.filename not in (cmd[0], None):  # the folder to run it in is gone; Windows names no program
             raise
         raise BuildError(f"{cmd[0]} was not found. The README of Stet lists the programs it needs.") from exc
-    _RUNNING.add(run.pid)
+    run = program.run
+    _RUNNING.add(program)
     if _STOPPED.is_set():  # in the meantime
-        _kill(run.pid)
+        program.kill()
     try:
         out, err = run.communicate(timeout=TIME_LIMIT)
     except BaseException as exc:
-        _kill(run.pid)
+        program.kill()
         run.communicate()
         if isinstance(exc, subprocess.TimeoutExpired):
             raise BuildError(f"{cmd[0]} was stopped after {TIME_LIMIT // 60} minutes") from exc
         raise
     finally:
-        _RUNNING.discard(run.pid)
+        _RUNNING.discard(program)
     if _STOPPED.is_set():
         raise BuildError(STOPPED)
     if check and run.returncode:
@@ -141,20 +135,11 @@ def run_tool(
     return subprocess.CompletedProcess(cmd, run.returncode, out, err)
 
 
-def _kill(group: int) -> None:
-    """End a process group. A program that is just being started can miss the signal, so it is sent until none is left
-    to take it."""
-    with contextlib.suppress(ProcessLookupError, PermissionError):  # the second: only ended ones are left (macOS)
-        for _ in range(KILL_TRIES):
-            os.killpg(group, signal.SIGKILL)
-            time.sleep(0.01)
-
-
 def stop_tools() -> None:
     """End every program that runs, and start no other: the service is going down."""
     _STOPPED.set()
-    for group in list(_RUNNING):
-        _kill(group)
+    for program in list(_RUNNING):
+        program.kill()
 
 
 def printed(run: subprocess.CompletedProcess[bytes]) -> str:
@@ -162,5 +147,15 @@ def printed(run: subprocess.CompletedProcess[bytes]) -> str:
 
 
 def inside(path: str) -> bool:
-    """Whether a path relative to a folder stays in it."""
-    return not posixpath.isabs(path) and posixpath.normpath(path).split("/")[0] != ".."
+    """Whether a path relative to a folder stays in it. On Windows one that names a drive does not."""
+    place = PurePath(os.path.normpath(path))
+    return not place.anchor and place.parts[:1] != ("..",)
+
+
+def path_in(folder: Path, path: str | Path) -> str | None:
+    """A file's path relative to a folder, written with `/` as in a document; None if it is not in there."""
+    try:
+        rel = os.path.relpath(path, folder)
+    except ValueError:  # on another drive of Windows
+        return None
+    return Path(rel).as_posix() if inside(rel) else None

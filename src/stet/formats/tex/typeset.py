@@ -19,7 +19,8 @@ from ...errors import BuildError
 from ...marks import Mark, line_of
 from ...project import Project
 from ...shapes import Rect, SpanRect
-from ...util import encoded_for, inside, printed, run_tool, tool_env
+from ...system import is_link, patiently
+from ...util import encoded_for, path_in, printed, run_tool, tool_env
 from ..base import Place, Typeset
 from .scan import literal, stands_alone
 
@@ -30,6 +31,7 @@ ERROR_AT = re.compile(r"^(\S.*?\.(?:tex|ltx)):(\d+):", re.M | re.I)
 RC_FILES = (".latexmkrc", "latexmkrc")
 GENERATED = {".aux", ".log", ".out", ".toc", ".lof", ".lot", ".blg", ".fls", ".fdb_latexmk", ".gz", ".synctex"}
 GENERATED |= {".xdv", ".nav", ".snm", ".bcf", ".idx", ".ind", ".ilg", ".glo", ".gls", ".trpos"}
+PROGRAMS = {".exe", ".com", ".bat", ".cmd"}  # Windows would take one in the copy for the program of that name
 # \trpos{key}{a|b} writes a P record where it stands and, through \vadjust, a B record at the left edge of the
 # box its line is set in. It does nothing while its argument is being copied (contents, running heads).
 # \includegraphics (but for beamer's <overlay> form) writes an I record: its page, reference point and size.
@@ -94,15 +96,17 @@ def instrument(texts: dict[str, str], spans: dict[str, Place], root: str) -> dic
 
 def files_beside(project: Project, texts: dict[str, str]) -> dict[str, Path]:
     """Every file of the document's folder that the copy needs besides its texts, by its path there. Hidden entries,
-    the review project and what TeX left behind are not part of it; a link counts as what it leads to."""
+    the review project, programs and what TeX left behind are not part of it; a link counts as what it leads to."""
     home, root = project.source.resolve(), Path(project.root)
-    printed_by = tuple(f"{Path(rel).with_suffix('')}." for rel in texts)
+    printed_by = tuple(f"{Path(rel).with_suffix('').as_posix()}." for rel in texts)
     skip_bbl = "\\bibliography{" in texts[project.root] or "\\addbibresource" in texts[project.root]
     found: dict[str, Path] = {}
 
     def left_behind(rel: Path) -> bool:
+        if rel.suffix.lower() in PROGRAMS:
+            return True
         ours = rel.suffix in GENERATED or (rel.suffix == ".bbl" and skip_bbl)
-        return rel == root.with_suffix(".pdf") or (ours and str(rel).startswith(printed_by))
+        return rel == root.with_suffix(".pdf") or (ours and rel.as_posix().startswith(printed_by))
 
     def visit(folder: Path, at: Path, above: tuple[Path, ...]) -> None:
         for entry in folder.iterdir():
@@ -114,20 +118,24 @@ def files_beside(project: Project, texts: dict[str, str]) -> dict[str, Path]:
                 if real != project.dir and real not in above and not home.is_relative_to(real):
                     with contextlib.suppress(PermissionError):
                         visit(entry, rel, (*above, real))
-            elif entry.is_file() and str(rel) not in texts and not left_behind(rel):
-                found[str(rel)] = entry
+            elif entry.is_file() and rel.as_posix() not in texts and not left_behind(rel):
+                found[rel.as_posix()] = entry
 
     visit(project.source, Path(), ())
     return found
 
 
+def remove(folder: Path) -> None:
+    patiently(lambda: shutil.rmtree(folder))
+
+
 def clear(work: Path, files: set[str]) -> None:
     """Take out of the copy what the document does not have, and every link. TeX's own output stays."""
-    folders = {str(parent) for rel in files for parent in Path(rel).parents} | {OUT}
+    folders = {parent.as_posix() for rel in files for parent in Path(rel).parents} | {OUT}
 
     def surplus(path: Path, expected: set[str]) -> bool:
         rel = path.relative_to(work)
-        return path.is_symlink() or (rel.parts[0] != OUT and str(rel) not in expected)
+        return is_link(path) or (rel.parts[0] != OUT and rel.as_posix() not in expected)
 
     for at, subfolders, others in os.walk(work):
         for path in (Path(at, name) for name in others):
@@ -137,7 +145,7 @@ def clear(work: Path, files: set[str]) -> None:
             path = Path(at, name)
             if surplus(path, folders):
                 subfolders.remove(name)
-                path.unlink() if path.is_symlink() else shutil.rmtree(path)
+                path.unlink() if is_link(path) else remove(path)
 
 
 def copy_if_changed(path: Path, copy: Path) -> None:
@@ -177,14 +185,14 @@ def latexmk_configuration(project: Project, trusted: bool) -> list[str]:
     own = [config_home / "latexmk" / "latexmkrc", Path("~/.latexmkrc").expanduser()]
     files = next(([path] for path in own if path.is_file()), [])
     files += rc_files(project)[:1] if trusted else []
-    return ["-norc", *(part for path in files for part in ("-r", str(path)))]
+    return ["-norc", *(part for path in files for part in ("-r", path.as_posix()))]
 
 
 def run_latexmk(project: Project, trusted: bool) -> str | None:
     """Run latexmk in the copy; return the error lines of the log if it fails, naming files as in the document."""
     work, env = project.work, tool_env()
     for var in ("TEXINPUTS", "BIBINPUTS", "BSTINPUTS"):
-        env[var] = f"{work}//:"
+        env[var] = f"{work.as_posix()}//{os.pathsep}"
     env["max_print_line"] = "10000"  # keep each error on one line of the log, whatever the path length
     cmd = ["latexmk", *latexmk_configuration(project, trusted), ENGINES[project.engine], "-synctex=1"]
     cmd += ["-interaction=nonstopmode", "-file-line-error"]
@@ -192,16 +200,16 @@ def run_latexmk(project: Project, trusted: bool) -> str | None:
     try:
         run = run_tool(cmd, cwd=work, env=env)
     except BuildError:  # stopped half way
-        shutil.rmtree(work / OUT)
+        remove(work / OUT)
         raise
     if run.returncode == 0:
         return None
     log = work / OUT / f"{project.stem}.log"
-    lines = log.read_text(errors="replace").splitlines() if log.exists() else []
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.exists() else []
     errors = [ln for ln in lines if ERROR_AT.match(ln) or ln.startswith("! ")]
     said = "\n".join(errors[:12]) or (run.stdout + run.stderr).decode("utf-8", "replace")[-1500:]
-    for folder in (work, os.path.realpath(work)):
-        said = said.replace(f"{folder}/", "")
+    for folder in (work, work.resolve()):
+        said = said.replace(f"{folder.as_posix()}/", "")
     return said
 
 
@@ -226,7 +234,7 @@ def typeset_with_probes(project: Project, texts: dict[str, str], spans: dict[str
         error = run_latexmk(project, trusted)
         if error is None:
             return set(spans)
-        shutil.rmtree(project.work / OUT)  # a failed run can leave an .aux that fails every later run
+        remove(project.work / OUT)  # a failed run can leave an .aux that fails every later run
         if not spans:
             raise BuildError("latexmk failed:\n" + error + hints(project, texts, trusted))
         bad = spans_at(error, project, texts, spans) if tries < MAX_RETRIES else []
@@ -240,8 +248,8 @@ def spans_at(error: str, project: Project, texts: dict[str, str], spans: dict[st
     at = ERROR_AT.search(error)
     if at is None:
         return []
-    work = os.path.realpath(project.work)
-    file, line = os.path.relpath(os.path.join(work, at[1]), work), int(at[2])
+    work = project.work.resolve()
+    file, line = path_in(work, work / at[1]), int(at[2])
     return [
         key
         for key, (rel, start, end) in spans.items()
@@ -285,7 +293,7 @@ class Point:
 
 def read_positions(path: Path) -> tuple[Geometry, dict[str, tuple[Point, Point]], list[Rect]]:
     """The page layout, the two points of each probed span, and the rectangles of the included graphics."""
-    records = [line.split() for line in path.read_text(errors="replace").splitlines()]
+    records = [line.split() for line in path.read_text(encoding="utf-8", errors="replace").splitlines()]
     layout = next((f for f in records if f[:1] == ["G"]), None)
     if layout is None:
         raise BuildError("the document was typeset, but told no positions")
@@ -366,10 +374,10 @@ def typeset(
 def locate(project: Project, pdf: Path, page: int, x: float, y: float) -> tuple[str, int]:
     """Source file and line typeset at a point of a page (in points from its top left), from SyncTeX; ('', 0) if it
     cannot tell."""
-    cmd = ["synctex", "edit", "-o", f"{page}:{x:.1f}:{y:.1f}:{pdf}"]
-    said = printed(run_tool(cmd, cwd=project.work))
+    cmd = ["synctex", "edit", "-o", f"{page}:{x:.1f}:{y:.1f}:{pdf.name}"]
+    said = printed(run_tool(cmd, cwd=pdf.parent))
     name, line = re.search(r"^Input:(.+)$", said, re.M), re.search(r"^Line:(\d+)$", said, re.M)
     if not (name and line):
         return "", 0
-    rel = os.path.relpath(project.work / name.group(1).strip(), project.work)
-    return (rel, int(line.group(1))) if inside(rel) else ("", 0)
+    rel = path_in(project.work, project.work / name.group(1).strip())
+    return (rel, int(line.group(1))) if rel else ("", 0)

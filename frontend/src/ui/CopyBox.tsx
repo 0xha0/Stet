@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cx } from "../shared/cx";
 import { t } from "../shared/i18n";
+import { runsOn } from "../shared/system";
 import { Button } from "./Button";
 import styles from "./CopyBox.module.css";
 import { Icon } from "./Icon";
@@ -40,7 +41,7 @@ export function CopyBox({ text, code = false }: { text: string; code?: boolean }
       <div className={styles.corner}>
         <Button look={done ? "done" : "plain"} aria-live="polite" onClick={copy}>
           <Icon name={done ? "ok" : "copy"} drawn={done ? "quick" : undefined} />
-          {t(WORDS[state])}
+          {t(WORDS[state], { key: runsOn("Mac") ? "⌘C" : "Ctrl C" })}
         </Button>
       </div>
     </div>

@@ -12,6 +12,7 @@ from .errors import NoProject, Refused
 from .formats import Format
 from .project import PROJECT_FILE, Project, Rule
 from .shapes import Role
+from .system import is_link
 from .util import hold, read_json, write_json
 
 ROLES: tuple[Role, ...] = tuple(role for role in get_args(Role) if role != "mixed")  # mixed: of several arguments
@@ -44,7 +45,7 @@ def refuse_links(pdir: Path) -> None:
     """Stet writes and deletes files in a project's folder, and a link in it would lead that somewhere else."""
     for folder in (pdir, pdir / "cache", pdir / "snapshots"):
         for entry in folder.iterdir() if folder.is_dir() else ():
-            if entry.is_symlink():
+            if is_link(entry):
                 raise Refused(f"{entry} is a link; a review project must hold its own files")
 
 

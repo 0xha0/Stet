@@ -130,7 +130,7 @@ def _told(client: TestClient, base: str) -> dict[str, Any]:
 def _play(folder: Path, first: dict[str, Any], requests: list[dict[str, Any]]) -> dict[str, Any]:
     source = folder / "doc"
     source.mkdir(parents=True)
-    (source / "main.tex").write_text("text\n")
+    (source / "main.tex").write_text("text\n", encoding="utf-8")
     slug = config.create_project(str(source), "main.tex", "T", "", [])
     project = config.resolve_project(slug)
     service.open_issue(project, "agent", "Title", **first)

@@ -83,7 +83,7 @@
   --text-title: 0.9375rem;
   --text-heading: 1rem;
   --text-display: 1.625rem;
-  --mono: ui-monospace, Menlo, monospace;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
   /* an icon is as large as the text beside it; one that stands alone has a size of its own */
   --icon: 1.125rem;
   /* paddings, margins and gaps; the name is the size in pixels */

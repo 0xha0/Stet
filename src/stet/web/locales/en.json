@@ -17,7 +17,7 @@
  "close": "Close",
  "copy": "Copy",
  "copy.done": "Copied",
- "copy.manual": "Press ⌘C",
+ "copy.manual": "Press {key}",
  "status.user": "To review",
  "status.agent": "In progress",
  "status.hold": "On hold",

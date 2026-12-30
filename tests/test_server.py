@@ -1,11 +1,14 @@
+import signal
+import socket
 import struct
+import webbrowser
 
 import anyio
 import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 from starlette.testclient import TestClient
 
-from conftest import built, drawn_box, edit, needs_tex
+from conftest import built, drawn_box, edit, free_port, needs_tex
 from stet import build as builder
 from stet import config, pdf, server, service, store
 from stet import log as service_log
@@ -43,7 +46,7 @@ def test_an_agent_that_connects_is_remembered_and_told_the_address_it_called():
 def test_a_browser_can_install_the_pages_as_an_app(client, monkeypatch, tmp_path):
     monkeypatch.setattr(server, "PAGES", tmp_path)
     (tmp_path / "app").mkdir()
-    (tmp_path / "app" / "manifest.json").write_text('{"name": "Stet"}')
+    (tmp_path / "app" / "manifest.json").write_text('{"name": "Stet"}', encoding="utf-8")
     assert client.get("/app/manifest.json").json() == {"name": "Stet"}
     assert [client.get(f"/app/{name}").status_code for name in ("none.png", "..%2Findex.html")] == [404, 404]
 
@@ -255,7 +258,7 @@ def test_a_damaged_document_names_its_file_and_leaves_the_others_on_the_home_pag
     config.register(paper)
     config.register(thesis)
     (paper.dir / file).parent.mkdir(exist_ok=True)
-    (paper.dir / file).write_text(damaged)
+    (paper.dir / file).write_text(damaged, encoding="utf-8")
     first, second = client.get("/api/home").json()["documents"]
     assert said in first["error"] and "error" not in second
     answer = client.get(f"/p/{paper.slug}/view")
@@ -298,8 +301,8 @@ def test_pages_come_from_the_built_front_end(client, monkeypatch, tmp_path):
     monkeypatch.setattr(server, "PAGES", tmp_path)
     assert client.get("/").status_code == 503 and "npm run build" in client.get("/p/paper/").text
     (tmp_path / "assets").mkdir()
-    (tmp_path / "index.html").write_text("<html>")
-    (tmp_path / "assets" / "index-abc.js").write_text("1")
+    (tmp_path / "index.html").write_text("<html>", encoding="utf-8")
+    (tmp_path / "assets" / "index-abc.js").write_text("1", encoding="utf-8")
     assert client.get("/").text == client.get("/p/paper/").text == "<html>"
     script = client.get("/assets/index-abc.js")
     assert (
@@ -336,3 +339,29 @@ def test_numbers_stand_beside_their_column_and_not_on_one_another():
     x = [[round(badge["x"] * 600) for badge in place["badges"]] for place in places]
     assert x == [[60 - 9, 540 + 9], [60 - 9 - 15], [], [60 - 9], [540 + 9]]
     assert [badge["p"] for badge in places[0]["badges"]] == [1, 2]
+
+
+def test_opening_stet_again_shows_the_page_of_the_running_service(monkeypatch):
+    opened = []
+    monkeypatch.setattr(webbrowser, "open", opened.append)
+    with socket.socket() as running:
+        running.bind(("127.0.0.1", 0))
+        running.listen()
+        port = running.getsockname()[1]
+        server.serve(port=port, browse=True)
+    assert opened == [f"http://127.0.0.1:{port}/"]
+
+
+def test_the_page_opens_once_the_service_listens(monkeypatch):
+    port = free_port()
+    opened = []
+
+    def show(page):
+        opened.append((page, server.answers(port)))
+        signal.raise_signal(signal.SIGINT)
+
+    monkeypatch.setattr(webbrowser, "open", show)
+    monkeypatch.setattr(server, "stop_tools", lambda: None)
+    monkeypatch.setattr(service_log, "start", lambda: None)
+    server.serve(port=port, browse=True)
+    assert opened == [(f"http://127.0.0.1:{port}/", True)]

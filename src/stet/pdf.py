@@ -11,6 +11,7 @@ from pathlib import Path
 from .errors import BuildError
 from .project import Project
 from .shapes import DrawnBox, Rect, Rendering
+from .system import patiently
 from .util import printed, run_tool, sha1, write_file
 
 DPI = 150
@@ -31,7 +32,7 @@ def rendered_pdf(project: Project, pdf_sha: str) -> Path:
 def render_pages(project: Project, built: Path) -> Rendering:
     """Render a PDF as one PNG per page, unless that is done already; returns their names, the PDF's hash and the size
     of its pages in points. The folder appears in one step and is complete."""
-    info = printed(run_tool(["pdfinfo", str(built)], check=True))
+    info = printed(run_tool(["pdfinfo", built.name], cwd=built.parent, check=True))
     count = re.search(r"^Pages:\s+(\d+)", info, re.M)
     size = re.search(r"^Page size:\s+([\d.]+) x ([\d.]+)", info, re.M)
     if not count or not size:
@@ -42,16 +43,15 @@ def render_pages(project: Project, built: Path) -> Rendering:
         new = folder.with_suffix(".new")
         shutil.rmtree(new, ignore_errors=True)
         new.mkdir(parents=True)
-        pdf = new / "review.pdf"
-        shutil.copy(built, pdf)
+        shutil.copy(built, new / "review.pdf")
 
         def render(page: int) -> None:
             cmd = ["pdftoppm", "-r", str(DPI), "-png", "-f", str(page), "-l", str(page)]
-            run_tool([*cmd, str(pdf), str(new / "p")], check=True)
+            run_tool([*cmd, "review.pdf", "p"], cwd=new, check=True)
 
         with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
             list(pool.map(render, range(1, int(count[1]) + 1)))
-        new.rename(folder)
+        patiently(lambda: new.rename(folder))
     names = sorted(p.name for p in folder.glob("p-*.png"))
     return {"pdf_sha": sha, "pages": names, "page_w": float(size[1]), "page_h": float(size[2])}
 
@@ -86,8 +86,8 @@ def photographs(pdf: Path, figures: list[Rect], data: Rendering) -> list[Rect]:
     """The graphics that are not drawn on a white ground, as plots and diagrams are."""
 
     def is_photo(figure: Rect) -> bool:
-        cmd = ["pdftoppm", "-gray", *crop(data, figure["p"], figure, 24), str(pdf)]
-        raw = run_tool(cmd, check=True).stdout
+        cmd = ["pdftoppm", "-gray", *crop(data, figure["p"], figure, 24), pdf.name]
+        raw = run_tool(cmd, cwd=pdf.parent, check=True).stdout
         pixels = raw.split(b"\n", 3)[-1]  # a PGM: magic, size, depth, then one byte per pixel
         return sum(value >= 240 for value in pixels) < WHITE_SHARE * len(pixels)
 
@@ -97,5 +97,5 @@ def photographs(pdf: Path, figures: list[Rect], data: Rendering) -> list[Rect]:
 
 def box_text(pdf: Path, data: Rendering, box: DrawnBox) -> str:
     """The text printed inside the box."""
-    cmd = ["pdftotext", *crop(data, box["page"], box, 72), str(pdf), "-"]
-    return " ".join(printed(run_tool(cmd)).split())[:1200]
+    cmd = ["pdftotext", *crop(data, box["page"], box, 72), pdf.name, "-"]
+    return " ".join(printed(run_tool(cmd, cwd=pdf.parent)).split())[:1200]

@@ -959,6 +959,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },
+    { name = "pywin32", marker = "sys_platform == 'win32'" },
 ]
 
 [package.dev-dependencies]
@@ -969,7 +970,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "mcp", specifier = ">=2.4" }]
+requires-dist = [
+    { name = "mcp", specifier = ">=2.4" },
+    { name = "pywin32", marker = "sys_platform == 'win32'", specifier = ">=311" },
+]
 
 [package.metadata.requires-dev]
 dev = [

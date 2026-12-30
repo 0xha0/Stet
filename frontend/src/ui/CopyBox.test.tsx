@@ -45,7 +45,7 @@ test("without a clipboard the text is selected and copied, or left selected for 
   });
   render(<CopyBox text="the text" />);
   await click();
-  expect(word()).toBe("Press ⌘C");
+  expect(word()).toBe("Press Ctrl C");
   expect(String(getSelection())).toBe("the text");
   await click();
   expect(word()).toBe("Copied");

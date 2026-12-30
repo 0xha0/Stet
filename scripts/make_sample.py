@@ -216,7 +216,9 @@ def main(target: Path) -> None:
     fill_long(config.resolve_project(slug))
     print(slug, flush=True)
     (target / "empty").mkdir()
-    (target / "empty" / "main.tex").write_text("\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n")
+    (target / "empty" / "main.tex").write_text(
+        "\\documentclass{article}\n\\begin{document}\nHello.\n\\end{document}\n", encoding="utf-8"
+    )
     print(config.create_project(str(target / "empty"), "main.tex", "Sample without a build", "pdflatex", []))
 
 

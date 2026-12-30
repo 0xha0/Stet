@@ -1,5 +1,6 @@
 import os
 import shutil
+import socket
 from pathlib import Path
 
 import pytest
@@ -40,6 +41,12 @@ def _home(tmp_path, monkeypatch):
     monkeypatch.setenv("STET_HOME", str(tmp_path / "home"))
 
 
+def free_port() -> int:
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        return free.getsockname()[1]
+
+
 def built(project: Project) -> BuildData:
     """What the last build of a project found out."""
     data = read_data(project)
@@ -57,8 +64,8 @@ def drawn_box(project: Project, n: int) -> Box:
 def edit(project: Project, old: str, new: str, file: str = "main.tex") -> None:
     """Replace a text in a source file, where it must stand."""
     path = project.source / file
-    assert old in path.read_text()
-    path.write_text(path.read_text().replace(old, new))
+    assert old in path.read_text(encoding="utf-8")
+    path.write_text(path.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
 
 
 def make_project(tmp_path: Path, name: str, engine: str, rules: list[dict]) -> Project:

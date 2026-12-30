@@ -160,6 +160,17 @@ test("a page opened after the assistant connected draws nothing", async () => {
   expect(connect().querySelector("svg")!.getAttribute("class")).not.toContain("slow");
 });
 
+test("on Windows a folder is written as there, also when it was copied in quotes", async () => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+  await open(EMPTY);
+  expect(folder().placeholder).toBe("C:\\Users\\you\\my-paper");
+  fireEvent.change(folder(), { target: { value: '"D:\\my papers\\one\\"' } });
+  expect(hand().querySelector("pre")!.textContent).toBe(
+    t("prompt.document", { folder: "D:\\my papers\\one", url: `${location.origin}/mcp` }),
+  );
+  vi.restoreAllMocks();
+});
+
 test("a folder outside of the root is pointed out", async () => {
   await open({ ...EMPTY, root: "/docs" });
   const hint = hand().querySelector("p:last-child")!;

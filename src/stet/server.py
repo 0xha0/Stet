@@ -6,9 +6,13 @@ import contextlib
 import functools
 import json
 import logging
+import mimetypes
 import os
 import re
+import socket
 import sys
+import threading
+import webbrowser
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from types import FrameType, FunctionType
@@ -72,6 +76,7 @@ for _tool in TOOLS:
 PAGES = Path(__file__).parent / "web" / "dist"  # built from frontend/
 NO_PAGES = "The pages are not built yet. In the folder frontend/ of Stet run: npm ci && npm run build\n"
 FOR_EVER = {"Cache-Control": "max-age=31536000, immutable"}
+MEDIA_TYPES = mimetypes.MimeTypes()  # those of Python: on Windows a program can have changed the system's
 RENDERS = anyio.CapacityLimiter(3)  # sharper pages rendered at the same time
 
 
@@ -166,7 +171,7 @@ def built_file(folder: str, name: str, headers: dict[str, str]) -> Response:
     path = PAGES / folder / name
     if not path.is_file():
         return JSONResponse({"error": "not found"}, status_code=404)
-    return FileResponse(path, headers=headers)
+    return FileResponse(path, headers=headers, media_type=MEDIA_TYPES.guess_type(name)[0])
 
 
 @mcp.custom_route("/assets/{name}", methods=["GET"])
@@ -341,15 +346,35 @@ def app() -> Starlette:
 class Service(uvicorn.Server):
     """The server ends once every request is answered, so a build must not keep it waiting."""
 
+    shows = ""  # a page to open in the browser once the server listens
+
+    async def startup(self, sockets: list[socket.socket] | None = None) -> None:
+        await super().startup(sockets)
+        if self.started and self.shows:
+            threading.Thread(target=webbrowser.open, args=(self.shows,), daemon=True).start()
+
     def handle_exit(self, sig: int, frame: FrameType | None) -> None:
         stop_tools()
         super().handle_exit(sig, frame)
 
 
-def serve(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT) -> None:
-    print(f"Stet: listening on {host}:{port}; page at http://127.0.0.1:{port}/  MCP at /mcp", flush=True)
+def answers(port: int) -> bool:
+    """Whether a service listens on this port already."""
+    with socket.socket() as probe:
+        probe.settimeout(1)
+        return probe.connect_ex(("127.0.0.1", port)) == 0
+
+
+def serve(host: str = DEFAULT_HOST, port: int = DEFAULT_PORT, browse: bool = False) -> None:
+    """Run the service until it is stopped. `browse`: open its page, also that of one that runs already."""
+    page = f"http://127.0.0.1:{port}/"
+    if browse and answers(port):
+        webbrowser.open(page)
+        return
+    print(f"Stet: listening on {host}:{port}; page at {page}  MCP at /mcp", flush=True)
     service_log.start()
     service = Service(uvicorn.Config(app(), host=host, port=port, log_config=None))
+    service.shows = page if browse else ""
     with contextlib.suppress(KeyboardInterrupt):
         service.run()
     if not service.started:

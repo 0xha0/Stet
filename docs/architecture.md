@@ -50,6 +50,7 @@ called.
 | `formats/` | everything that is particular to one kind of document |
 | `pdf` | page images and the text in a part of a page |
 | `project`, `config` | one project; the lists of the service |
+| `system` | what Windows does its own way: locks, links, and ending a program with all it started |
 | `errors`, `log` | refusals; the log |
 
 ## When something fails

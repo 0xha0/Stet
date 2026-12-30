@@ -117,15 +117,15 @@ def test_each_document_has_one_project_and_a_name_of_its_own(tmp_path):
     for folder in ("a/paper", "b/paper", "c/paper"):
         source = tmp_path / folder
         source.mkdir(parents=True)
-        (source / "main.tex").write_text("text")
+        (source / "main.tex").write_text("text", encoding="utf-8")
         slugs.append(create_project(str(source), "main.tex", "T", "", []))
     assert slugs == ["paper", "paper-2", "paper-3"]
     assert resolve_project("paper-2").source == (tmp_path / "b/paper").resolve()
     file = tmp_path / "a/paper/.review/project.toml"
-    before = file.read_text()
+    before = file.read_text(encoding="utf-8")
     with pytest.raises(Refused, match="already holds a review project"):
         create_project(str(tmp_path / "a/paper"), "main.tex", "Another", "", [])
-    assert file.read_text() == before
+    assert file.read_text(encoding="utf-8") == before
 
 
 def test_a_quote_is_the_occurrence_nearest_to_where_it_was():
@@ -179,7 +179,8 @@ def test_survey_knows_the_other_ways_to_define_a_macro(paper):
     root.write_text(
         r"""\NewDocumentCommand{\new}{O{blue} m}{\textcolor{#1}{#2}} \def\old#1{\sout{#1}}
 \providecommand{\swap}[2]{\textcolor{red}{#1#2}} \renewrobustcmd\say[1]{\todo{#1}}
-\new{a} \old{b} \swap{c}{d}"""
+\new{a} \old{b} \swap{c}{d}""",
+        encoding="utf-8",
     )
     found = {macro["macro"]: (macro["args"], macro["uses"]) for macro in survey(paper)["candidate_macros"]}
     assert found == {"new": (2, 1), "old": (1, 1), "swap": (2, 1), "say": (1, 0)}

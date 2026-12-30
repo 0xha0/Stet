@@ -24,32 +24,32 @@ colors:
   on-fill: "#ffffff"
 typography:
   display:
-    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, sans-serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Segoe UI, Microsoft YaHei, Helvetica Neue, sans-serif"
     fontSize: "1.625rem"
     fontWeight: 650
     lineHeight: 1.3
     letterSpacing: "-0.01em"
   title:
-    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, sans-serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Segoe UI, Microsoft YaHei, Helvetica Neue, sans-serif"
     fontSize: "0.9375rem"
     fontWeight: 600
     lineHeight: 1.6
   body:
-    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, sans-serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Segoe UI, Microsoft YaHei, Helvetica Neue, sans-serif"
     fontSize: "0.875rem"
     fontWeight: 400
     lineHeight: 1.6
   label:
-    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, sans-serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Segoe UI, Microsoft YaHei, Helvetica Neue, sans-serif"
     fontSize: "0.75rem"
     fontWeight: 400
     lineHeight: 1.6
   number:
-    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Helvetica Neue, sans-serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, PingFang SC, Segoe UI, Microsoft YaHei, Helvetica Neue, sans-serif"
     fontSize: "0.6875rem"
     fontWeight: 600
   source:
-    fontFamily: "ui-monospace, Menlo, monospace"
+    fontFamily: "ui-monospace, Menlo, Consolas, monospace"
     fontSize: "0.75rem"
     lineHeight: 1.55
 rounded:
