@@ -10,6 +10,8 @@ export interface ViewerProps {
   focus: number | null;
   /** the issue under the pointer */
   hot: number | null;
+  /** the issues with a reply the author has not opened */
+  news: ReadonlySet<number>;
   filter: Filter;
   /** The document keeps its colours in the dark. */
   original: boolean;

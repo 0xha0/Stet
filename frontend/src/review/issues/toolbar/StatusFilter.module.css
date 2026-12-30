@@ -10,6 +10,34 @@
   font-variant-numeric: tabular-nums;
   color: var(--s, inherit);
 }
+/* a dot beside the count: a reply came in there */
+.count[data-news] {
+  position: relative;
+}
+.count[data-news]::after {
+  content: "";
+  position: absolute;
+  top: 15%;
+  left: calc(100% + var(--space-4));
+  width: var(--space-6);
+  aspect-ratio: 1;
+  border-radius: var(--radius-round);
+  background: var(--fill);
+  animation: arrive var(--time-turn) var(--ease-out) 3;
+}
+@keyframes arrive {
+  from {
+    box-shadow: 0 0 0 0 var(--fill);
+  }
+  to {
+    box-shadow: 0 0 0 var(--space-10) transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .count[data-news]::after {
+    animation: none;
+  }
+}
 .none .count {
   color: inherit;
 }

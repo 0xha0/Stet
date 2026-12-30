@@ -5,7 +5,7 @@ import { browse } from "../../state/model";
 import { Place, Steps } from "./Steps";
 
 const browsed = (focus: number) =>
-  browse([issue(1), issue(2), issue(3)], { filter: "user", query: null, focus, last: null });
+  browse([issue(1), issue(2), issue(3)], { filter: "user", query: null, focus, last: null, read: { all: 0 } });
 const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
 
 test("up goes to the previous issue and down to the next, as far as there are any", () => {

@@ -135,6 +135,17 @@
   position: absolute;
   inset: -5px;
 }
+.number[data-news] {
+  animation: arrive var(--time-turn) var(--ease-out) 3;
+}
+@keyframes arrive {
+  from {
+    box-shadow: 0 0 0 0 var(--s);
+  }
+  to {
+    box-shadow: 0 0 0 var(--space-14) transparent;
+  }
+}
 .number[data-hot] {
   transform: translate(-50%, -50%) scale(1.16);
 }
@@ -151,5 +162,8 @@
 @media (prefers-reduced-motion: reduce) {
   .seen::before {
     animation: appear var(--time-short) var(--time-show) forwards;
+  }
+  .number[data-news] {
+    animation: none;
   }
 }

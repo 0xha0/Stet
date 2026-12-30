@@ -26,6 +26,7 @@ const see = (issues: Issue[], choice: Partial<Choice>) => {
     query: null,
     focus: null,
     last: null,
+    read: { all: 0 },
     ...choice,
   });
   const numbers = (some: Issue[]) => some.map(({ n }) => n);

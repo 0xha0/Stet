@@ -128,7 +128,7 @@ export const Page = memo(function Page({
 
 /** `moves`: the pixels each number is moved up or down. */
 const Marks = memo(function Marks({
-  issue: { n, turn, rects, badges },
+  issue: { n, turn, news, rects, badges },
   focused,
   hot,
   dim,
@@ -160,6 +160,7 @@ const Marks = memo(function Marks({
           className={cx(styles.number, on)}
           data-number=""
           data-turn={turn}
+          data-news={news || undefined}
           data-hot={hot || undefined}
           data-n={n}
           style={{ ...spot(badge), translate: `0 ${Math.round(moves.get(badge) ?? 0)}px` }}

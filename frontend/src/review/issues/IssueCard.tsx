@@ -25,13 +25,15 @@ export interface CardHandle {
 }
 
 /** One issue in the list. `named`: whether its status has to be said, because the filter does not name it already.
- * `hot`: whether the pointer is over it, here or on a page. `reply`: what the reply box needs to know, for the open
+ * `hot`: whether the pointer is over it, here or on a page. `news`: whether it has a reply the author has not opened.
+ * `reply`: what the reply box needs to know, for the open
  * one; null for the others. `register`: takes the handle of the card while it is there. */
 export const IssueCard = memo(function IssueCard({
   issue,
   version,
   named,
   hot,
+  news,
   reply,
   actions,
   register,
@@ -40,13 +42,14 @@ export const IssueCard = memo(function IssueCard({
   version: number;
   named: boolean;
   hot: boolean;
+  news: boolean;
   reply: ReplyState | null;
   actions: CardActions;
   register: (n: number, card: CardHandle | null) => void;
 }) {
   const { n, turn } = issue;
   const open = reply !== null;
-  const status = statusOf(issue, named);
+  const status = dots(news && t("reply.arrived"), statusOf(issue, named));
   const facts = open ? whereabouts(issue) : gist(issue);
   const card = useRef<HTMLElement>(null);
   const head = useRef<HTMLDivElement>(null);
@@ -75,6 +78,7 @@ export const IssueCard = memo(function IssueCard({
       data-n={n}
       data-turn={turn}
       data-hot={hot || undefined}
+      data-news={news || undefined}
       className={cx(styles.card, open && styles.open)}
     >
       {/* biome-ignore lint/a11y/noStaticElementInteractions: the button in it is for the keyboard */}

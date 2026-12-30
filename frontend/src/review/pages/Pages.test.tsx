@@ -49,6 +49,7 @@ function open(over: Partial<ViewerProps> = {}, loaded = true) {
     view,
     focus: null,
     hot: null,
+    news: new Set(),
     filter: "all",
     original: false,
     onHover: vi.fn(),

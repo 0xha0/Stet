@@ -127,6 +127,8 @@ in the list, and pointing at one lights up the other.
 - One accent, used for what waits for the author and for the one action that stands out.
 - Tints of the status colour instead of icons and labels, wherever the filter already names the status.
 - Short, interruptible motion that shows where something went; none for steps taken from the keyboard.
+- What comes in by itself flashes three times: the card, its number on the page and the count of its status, or the
+  reply in an open issue. The words "New reply" and a dot stay until the issue is opened, also without motion.
 
 ## Colors
 

@@ -18,6 +18,7 @@ export function Pages({
   view,
   focus,
   hot,
+  news,
   filter,
   original,
   onHover,
@@ -33,8 +34,8 @@ export function Pages({
   const real = realWidth(page_w);
   const known = useRef<PageMarks[]>([]); // pages whose marks stay the same are not drawn again
   const marks = useMemo(
-    () => marksByPage({ pages, issues, unassigned }).map((page, i) => kept(known.current[i], page)),
-    [pages, issues, unassigned],
+    () => marksByPage({ pages, issues, unassigned }, news).map((page, i) => kept(known.current[i], page)),
+    [pages, issues, unassigned, news],
   );
   useLayoutEffect(() => {
     known.current = marks;

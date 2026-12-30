@@ -23,6 +23,8 @@ export const visible = (issue: Pick<Issue, "turn">, filter: Filter) => filter ==
 export const unsent = (issue: Issue) => !issue.entries.length && issue.opened_by === "user";
 /** A reply the assistant wrote, not an event it left. */
 export const answers = (entry: Entry) => entry.actor === "agent" && !entry.event;
+/** The latest of those by its number, which grows over the whole document; 0 without any. */
+export const answered = (issue: Issue) => issue.entries.findLast(answers)?.seq ?? 0;
 
 /** Whether an issue shows its reply box: one that waits for the assistant or is closed does once the author wants to
  * write. */
@@ -78,11 +80,18 @@ export interface Choice {
   query: string | null;
   focus: number | null;
   last: number | null;
+  /** the latest reply the author has had before them, for each issue and, as `all`, when the page was opened */
+  read: Read;
 }
+export type Read = { all: number; [n: number]: number };
+
 /** What there is to see then. */
 export interface Browsed {
   /** how many issues of each status the search finds */
   counts: Record<Filter, number>;
+  /** the closed issues with a reply that came while the page was open, and the statuses that have any */
+  news: Set<number>;
+  newsIn: Set<Filter>;
   /** what the filter and the search find, and the place of the open issue in it, or -1 */
   found: Issue[];
   at: number;
@@ -93,10 +102,11 @@ export interface Browsed {
   after: Issue | null;
 }
 
-export function browse(issues: Issue[], { filter, query, focus, last }: Choice): Browsed {
+export function browse(issues: Issue[], { filter, query, focus, last, read }: Choice): Browsed {
   const matching = issues.filter((issue) => matches(issue, query));
   const counts = { all: matching.length, user: 0, agent: 0, hold: 0, closed: 0 };
   for (const { turn } of matching) counts[turn]++;
+  const fresh = issues.filter((issue) => issue.n !== focus && answered(issue) > (read[issue.n] ?? read.all));
   const found = matching.filter((issue) => visible(issue, filter));
   const here = new Set(found);
   const shown = (issue: Issue) => here.has(issue) || issue.n === focus;
@@ -106,6 +116,8 @@ export function browse(issues: Issue[], { filter, query, focus, last }: Choice):
   const [first, final] = focus === null ? [listed[0], listed.at(-1)] : [];
   return {
     counts,
+    news: new Set(fresh.map(({ n }) => n)),
+    newsIn: new Set(FILTERS.filter((key) => fresh.some((issue) => visible(issue, key)))),
     found,
     listed,
     at: found.findIndex(({ n }) => n === focus),

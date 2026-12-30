@@ -16,10 +16,11 @@ function tagOf({ actor, decision, version }: Said): string {
 
 /** One reply; a verdict given without words is a line. `since`: the version the one before was written for, if this one
  * came with a newer. `folded`: a long one starts with its first two lines; it is not folded later, under the eyes of
- * the author. `question`: whether to show what the assistant asked in it. */
+ * the author. `news`: it came in while its issue was open. `question`: whether to show what the assistant asked in it. */
 export function Entry({
   entry,
   since,
+  news,
   folded,
   question,
   onRetract,
@@ -28,6 +29,7 @@ export function Entry({
 }: {
   entry: Said;
   since: number;
+  news: boolean;
   folded: boolean;
   question: boolean;
   onRetract?: () => void;
@@ -56,12 +58,12 @@ export function Entry({
   }
   const short = !whole && (text.length > 90 || text.split("\n").length > 3);
   return (
-    <div className={cx(styles.entry, own && styles.user, short && styles.short)}>
+    <div className={cx(styles.entry, own && styles.user, news && styles.news, short && styles.short)}>
       <div className={styles.head}>
         <span className={styles.spoken}>{t("said", { label: t(`actor.${actor}`), text: "" })}</span>
         <span className={styles.tag}>
           {own && decision ? <Icon name={decision} /> : null}
-          {tagOf(entry)}
+          {dots(news && t("entry.new"), tagOf(entry))}
         </span>
         {since ? (
           <Button look="quiet" title={t("versions", { from: since, to: version })} onClick={onDiff}>

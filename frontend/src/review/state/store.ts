@@ -2,7 +2,7 @@
 import { flushSync } from "react-dom";
 import { recall } from "../../shared/prefs";
 import type { Verdict, View } from "../../shared/types";
-import { FILTERS, type Filter, type Notice } from "./model";
+import { FILTERS, type Filter, type Notice, type Read } from "./model";
 import type { Change, Screens } from "./screen";
 
 /** Each group belongs to the module it is named after, which is the only one to change it. */
@@ -29,6 +29,8 @@ interface State {
   focus: number | null;
   /** the issue opened last: where a step goes on from when none is open */
   last: number | null;
+  /** the replies the author has had before them */
+  read: Read;
   /** the issue whose reply box was opened although nothing waits for the author there */
   writing: number | null;
   /** why the reply to the open issue was not taken, until the author types on or leaves it */
@@ -58,6 +60,7 @@ export class Store {
     drawn: Boolean(recall("drawn")),
     focus: null,
     last: null,
+    read: { all: Number.POSITIVE_INFINITY },
     writing: null,
     refused: null,
     hot: null,

@@ -64,6 +64,7 @@ export default function ReviewPage({ slug }: { slug: string }) {
                 view={built}
                 focus={focus}
                 hot={hot}
+                news={review.browsed.news}
                 filter={filter}
                 original={original}
                 onHover={actions.hover}

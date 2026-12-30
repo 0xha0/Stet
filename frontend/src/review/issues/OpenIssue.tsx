@@ -1,6 +1,6 @@
 import { memo, type Ref, useImperativeHandle, useRef } from "react";
 import type { Issue } from "../../shared/types";
-import { answers, type ReplyState } from "../state/model";
+import { answered, type ReplyState } from "../state/model";
 import { NewReply } from "./NewReply";
 import styles from "./OpenIssue.module.css";
 import { type ReplyActions, ReplyBox } from "./ReplyBox";
@@ -62,7 +62,7 @@ export const OpenIssue = memo(function OpenIssue({
       <div className={styles.reply} ref={box}>
         <div className={styles.sign}>
           <NewReply
-            seq={issue.entries.findLast(answers)?.seq ?? 0}
+            seq={answered(issue)}
             place={() => thread.current!.latest}
             covered={() => box.current!.offsetHeight}
           />

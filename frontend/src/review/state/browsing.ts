@@ -2,7 +2,7 @@ import { remember } from "../../shared/prefs";
 import { same } from "../../shared/same";
 import type { Issue, LooseMark } from "../../shared/types";
 import type { DocumentData } from "./document";
-import { type Browsed, browse, type Choice, type Filter } from "./model";
+import { answered, type Browsed, browse, type Choice, type Filter, type Read } from "./model";
 import type { Change } from "./screen";
 import type { Store } from "./store";
 
@@ -20,9 +20,9 @@ export class Browsing {
 
   /** What the filter and the search leave to see, worked out once for every state. */
   get browsed(): Browsed {
-    const { view, filter, query, focus, last } = this.store.state;
+    const { view, filter, query, focus, last, read } = this.store.state;
     const issues = view?.issues ?? NONE;
-    const choice = { filter, query, focus, last };
+    const choice = { filter, query, focus, last, read };
     if (this.known?.issues !== issues || !same(this.known.choice, choice))
       this.known = { issues, choice, result: browse(issues, choice) };
     return this.known.result;
@@ -41,7 +41,13 @@ export class Browsing {
     const was = state.focus;
     const target = issue ? issue.n : null;
     this.store.show(
-      { focus: target, writing: state.writing === target ? target : null, refused: null, last: target ?? state.last },
+      {
+        focus: target,
+        writing: state.writing === target ? target : null,
+        refused: null,
+        last: target ?? state.last,
+        read: this.readUntil(was, target),
+      },
       instant ? "jump" : "slide",
     );
     list.current?.reveal(target ?? was, instant);
@@ -53,7 +59,13 @@ export class Browsing {
 
   /** Close the open issue and leave everything else where it is. */
   close(how?: Change): void {
-    this.store.show({ focus: null }, how);
+    this.store.show({ focus: null, read: this.readUntil(this.store.state.focus) }, how);
+  }
+
+  /** What the author has read once these issues were open. */
+  private readUntil(...open: (number | null)[]): Read {
+    const issues = open.flatMap((n) => this.document.issue(n) ?? []);
+    return { ...this.store.state.read, ...Object.fromEntries(issues.map((issue) => [issue.n, answered(issue)])) };
   }
 
   /** Go to the next issue, or the one before. */
@@ -159,6 +171,7 @@ export class Browsing {
 
   resume(): void {
     const { store } = this;
+    store.set({ read: { all: Math.max(0, ...(store.state.view?.issues ?? NONE).map(answered)) } });
     try {
       const place = JSON.parse(sessionStorage.getItem(`stet-place:${this.slug}`) ?? "null");
       if (!place) return;

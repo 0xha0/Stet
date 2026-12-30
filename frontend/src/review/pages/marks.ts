@@ -4,6 +4,8 @@ import { clamp } from "../../shared/clamp";
 import type { Badge, Issue, LooseMark, MarkRect, Rect, View } from "../../shared/types";
 
 export interface IssueMarks extends Pick<Issue, "n" | "turn"> {
+  /** it has a reply the author has not opened */
+  news: boolean;
   rects: MarkRect[];
   badges: Badge[];
 }
@@ -13,12 +15,15 @@ export interface PageMarks {
 }
 
 /** The marks of every page, the first page first, in the order in which they lie over one another. */
-export function marksByPage({ pages, issues, unassigned }: Pick<View, "pages" | "issues" | "unassigned">): PageMarks[] {
+export function marksByPage(
+  { pages, issues, unassigned }: Pick<View, "pages" | "issues" | "unassigned">,
+  news: ReadonlySet<number>,
+): PageMarks[] {
   return pages.map((_, i) => {
     const here = <T extends { p: number }>(items: T[]) => items.filter(({ p }) => p === i + 1);
     return {
       issues: issues
-        .map(({ n, turn, rects, badges }) => ({ n, turn, rects: here(rects), badges: here(badges) }))
+        .map(({ n, turn, rects, badges }) => ({ n, turn, news: news.has(n), rects: here(rects), badges: here(badges) }))
         .filter(({ rects, badges }) => rects.length || badges.length),
       loose: unassigned.map(({ key, rects }) => ({ key, rects: here(rects) })).filter(({ rects }) => rects.length),
     };

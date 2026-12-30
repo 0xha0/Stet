@@ -41,6 +41,24 @@
 .user .tag {
   color: var(--review);
 }
+/* a reply that came in under the author's eyes */
+.news {
+  animation: arrive var(--time-turn) ease-in-out 3;
+}
+.news .tag {
+  color: var(--review);
+}
+@keyframes arrive {
+  50% {
+    background: color-mix(in srgb, var(--review) 22%, var(--card));
+    border-color: var(--review);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .news {
+    animation: none;
+  }
+}
 .body {
   max-width: 44em;
   padding: var(--space-8) var(--space-12) var(--space-10);

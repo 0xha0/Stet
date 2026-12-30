@@ -27,21 +27,25 @@ export class DocumentData {
     return view?.built ? { version: view.version, rev: this.issue(n)!.rev } : undefined;
   }
 
-  /** Load once and then whenever the service has something new. `arrived` is called after the first time. Returns what
-   * ends it. */
+  /** Load once and then whenever the service has something new. `arrived` is called when a built document is there for
+   * the first time. Returns what ends it. */
   watch(arrived: () => void): () => void {
     const { store, api, drafts } = this;
     let timer: ReturnType<typeof setTimeout>;
     let over = false;
+    let there = false;
+    const load = async () => {
+      await this.load();
+      if (there || !store.state.view?.built) return;
+      there = true;
+      arrived();
+    };
     const poll = async () => {
       try {
-        if (!store.state.view) {
-          await this.load();
-          arrived();
-        }
+        if (!store.state.view) await load();
         const meta = await api.meta();
         drafts.retry();
-        if (stamp(meta) !== stamp(store.state.view!)) await this.load();
+        if (stamp(meta) !== stamp(store.state.view!)) await load();
         const { trouble, stale } = store.state;
         if (trouble !== null || stale !== meta.stale) store.set({ trouble: null, stale: meta.stale });
       } catch (error) {

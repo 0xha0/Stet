@@ -68,7 +68,7 @@ export function IssueList({
     if (card) handles.current.set(n, card);
     else handles.current.delete(n);
   }, []);
-  const { listed, found, counts } = browsed;
+  const { listed, found, counts, news } = browsed;
   const words = query?.trim() ?? "";
   const built = version !== null;
 
@@ -107,6 +107,7 @@ export function IssueList({
           version={version ?? 0}
           named={filter !== issue.turn}
           hot={issue.n === hot}
+          news={news.has(issue.n)}
           reply={issue.n === focus ? reply : null}
           actions={actions}
           register={register}

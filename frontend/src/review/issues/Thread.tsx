@@ -1,4 +1,4 @@
-import { Fragment, type Ref, useImperativeHandle, useRef } from "react";
+import { Fragment, type Ref, useImperativeHandle, useRef, useState } from "react";
 import type { DiffQuery } from "../../shared/api";
 import { t } from "../../shared/i18n";
 import type { Issue } from "../../shared/types";
@@ -56,6 +56,7 @@ export function Thread({
     };
   }, []);
   const { entries, file } = issue;
+  const [known] = useState(() => entries.at(-1)?.seq ?? 0); // what comes later arrives under the author's eyes
   const latest = entries.findLastIndex(answers);
   // the open question stands above the reply box
   const open = issue.ask ? entries.findLastIndex((entry) => entry.ask) : -1;
@@ -75,6 +76,7 @@ export function Thread({
               <Entry
                 entry={entry}
                 since={since}
+                news={answers(entry) && entry.seq > known}
                 question={i !== open}
                 folded={i < latest && !actions.isUnfolded(entry.seq)}
                 onRetract={entry.actor === "user" && i === entries.length - 1 ? () => actions.undo(issue.n) : undefined}

@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import type { BuiltView } from "../shared/types";
 import { ASK, entry, fakeService, issue, view } from "./fake-service";
 import ReviewPage from "./ReviewPage";
-import { cards, field, key, open, opened, pass, press, write } from "./test-page";
+import { card, cards, field, key, open, opened, pass, pick, press, write } from "./test-page";
 
 test("lists what waits for the author, and other issues by filter", async () => {
   await open(view([issue(1), issue(2, { turn: "closed" }), issue(3)]));
@@ -436,4 +437,47 @@ test("differences that cannot be loaded are reported, and can be asked for again
   service.broken = "";
   await press("Changes");
   expect(document.querySelector("dialog[open]")!.textContent).toContain("new text");
+});
+
+const news = () => [...document.querySelectorAll<HTMLElement>("[data-news]")];
+
+test("a reply that comes in is shown in the list, on the page and beside its status until the issue is opened", async () => {
+  const badges = [{ p: 1, x: 0.1, y: 0.1 }];
+  const service = await open(view([issue(1), issue(2, { turn: "agent", page: 1, badges })]));
+  expect(news()).toEqual([]);
+  service.answer(2, "Shorter now.");
+  await pass(3100);
+  const status = screen.getByRole("button", { name: /^2\s*To review$/ });
+  expect(card(2).textContent).toContain("New reply");
+  expect(news()).toHaveLength(4); // the number on the page, the card, and the counts of its status and of all
+  expect(status.querySelector("[data-news]")).toBeTruthy();
+  expect(card(1).dataset.news).toBeUndefined();
+  await pick(2);
+  expect(news()).toEqual([]);
+  await pick(2);
+  expect(card(2).textContent).not.toContain("New reply");
+});
+
+test("a reply that comes into the open issue is marked there, and is not news once the issue is closed", async () => {
+  const service = await open(view([issue(1), issue(2, { turn: "agent" })]));
+  fireEvent.click(screen.getByRole("button", { name: /^2\s*All$/ }));
+  await pick(2);
+  service.answer(2, "Done.");
+  await pass(3100);
+  expect(within(opened()).getByText(/^New · /)).toBeTruthy();
+  await key("Escape");
+  expect(opened()).toBeNull();
+  expect(news()).toEqual([]);
+});
+
+test("the replies of a document that is built while the page is open are not news", async () => {
+  const built = view([issue(1), issue(2)]);
+  const service = await open({ ...built, built: false, issues: [] } as unknown as BuiltView);
+  service.view = { ...built, events: 5, built_at: "2026-01-02T11:00:00+08:00" };
+  await pass(3100);
+  expect(cards()).toEqual([1, 2]);
+  expect(news()).toEqual([]);
+  service.answer(2, "Shorter now.");
+  await pass(3100);
+  expect(card(2).dataset.news).toBeDefined();
 });

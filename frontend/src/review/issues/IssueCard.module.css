@@ -9,6 +9,20 @@
 .card:not(.open):is([data-hot], :hover) {
   border-color: color-mix(in srgb, var(--s) 55%, var(--card));
 }
+/* a reply came in: the card flashes, and says so until it is opened */
+.card[data-news] {
+  border-color: var(--s);
+  animation: arrive var(--time-turn) ease-in-out 3;
+}
+@keyframes arrive {
+  50% {
+    background: color-mix(in srgb, var(--s) 30%, var(--card));
+    box-shadow: 0 0 0 var(--space-2) color-mix(in srgb, var(--s) 40%, transparent);
+  }
+}
+.card[data-news] > .head {
+  background: color-mix(in srgb, var(--s) var(--tint), transparent);
+}
 .open {
   border-color: var(--s);
   box-shadow: 0 0 0 1px var(--s);
@@ -92,6 +106,11 @@
 .status {
   color: var(--s);
   font-weight: 600;
+}
+@media (prefers-reduced-motion: reduce) {
+  .card[data-news] {
+    animation: none;
+  }
 }
 /* in a low list the title scrolls away with the thread */
 @container (max-height: 420px) {

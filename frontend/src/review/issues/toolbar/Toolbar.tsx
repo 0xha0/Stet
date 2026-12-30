@@ -38,7 +38,7 @@ export function Toolbar({ browsed, filter, query, notice, help, actions, searchF
   return (
     <>
       <div className={styles.filter}>
-        <StatusFilter counts={browsed?.counts ?? null} value={filter} onPick={actions.pickFilter} />
+        <StatusFilter browsed={browsed} value={filter} onPick={actions.pickFilter} />
       </div>
       <div className={styles.row}>
         <Steps browsed={browsed} onStep={actions.step} />
