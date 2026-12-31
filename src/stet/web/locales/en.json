@@ -59,7 +59,7 @@
  "prompt.connect": "Please connect to Stet, a service for reviewing LaTeX documents, offered over MCP.\nName: stet\nAddress: {url} (Streamable HTTP)\nClaude Code: {claude}\nCodex: {codex}\nOther clients: add an HTTP server with this name and address to the MCP configuration. Add only this entry and leave the rest as it is.\nThen tell me whether I have to restart the session; once it works, call list_projects once to confirm the connection.",
  "prompt.document": "Take this LaTeX document into review with Stet: {folder}\nIf you do not have the tools of stet, stop and tell me: either {url} is not connected yet, or the session has to be restarted.\nFirst look at how I mark changes and agree the mark rules with me, then add it.",
  "prompt.document.folder": "<folder of the document>",
- "prompt.inbox": "Use Stet to work through the replies in the inbox of {project}.",
+ "prompt.inbox": "Use Stet to work through the replies in the inbox of {project}, then wait for more.",
  "review.title": "{title} · Stet",
  "review.back": "All documents",
  "review.stale": "The source has changed",
@@ -100,6 +100,28 @@
   "one": "{n} issue waits for the assistant. Send it this to have it handled:",
   "other": "{n} issues wait for the assistant. Send it this to have them handled:"
  },
+ "handover.mode": "How your replies reach the assistant",
+ "handover.batch": "Together",
+ "handover.live": "Live",
+ "handover.send": "Hand over",
+ "handover.again": "Hand over again",
+ "handover.unsent": {
+  "one": "{n} reply not handed over",
+  "other": "{n} replies not handed over"
+ },
+ "handover.sent": "Handed over",
+ "handover.busy": "Handed over; the assistant fetches it when it is done with the others",
+ "handover.away": "No assistant is waiting now",
+ "handover.working": {
+  "one": "The assistant works on {n} issue",
+  "other": "The assistant works on {n} issues"
+ },
+ "handover.left": {
+  "one": "The assistant left {n} issue unanswered",
+  "other": "The assistant left {n} issues unanswered"
+ },
+ "handover.listening": "The assistant waits for your replies",
+ "handover.failed": "The assistant was not told.",
  "review.unbuilt": "This document is not typeset yet. Click “Update pages” at the top right.",
  "review.tip": "Drag a box on a page to comment on what is in it.",
  "review.tip.touch": "To comment on a place, tap the box button at the bottom right of the pages, then draw around it.",

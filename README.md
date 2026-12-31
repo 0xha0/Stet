@@ -195,7 +195,9 @@ After an update, run `docker compose up -d --build` again. Connected agents and 
    | one of its **options** | carries it out |
    | **Hold** | leaves it until you come back |
 
-   Then tell the agent that you are done with this round.
+   Then press **Hand over** below the issues, and the agent goes on with the whole round. Switch to **Live** for small
+   corrections: every reply then reaches it at once. This works while the agent's session is open, with an agent that a
+   background command can wake, such as Claude Code. With others, the page has a message for you to copy.
 
 An agent that supports skills can also use [`skill/stet`](skill/stet/SKILL.md), which describes its side of the work.
 

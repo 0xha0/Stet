@@ -15,6 +15,7 @@ printed, and keeps the conversation.
 | entry | one reply; the author's entry carries a verdict: `ok`, `pick`, `fix`, `talk`, `hold` |
 | ask | a question the agent attaches to a reply when it proposes an edit instead of making it; its options are buttons in the page, and `pick` is the author's choice |
 | closed | the author accepted the text (`ok`, or an option that `closes`) and wrote nothing more; whatever they write goes to the agent first, whose answer closes the issue if no new version came of it |
+| handing over | the author passes the replies that wait on to the agent, all together, or, *live*, each at once |
 | round | from the agent's hand-back to the author's next verdict |
 | retraction | the author takes back their latest reply while nothing has followed it; the log keeps both |
 | version | a stored snapshot of the sources for every build that found them changed |
@@ -27,6 +28,7 @@ printed, and keeps the conversation.
   events.jsonl            append-only log: issues opened, replies, verdicts
   spans.json              which text belongs to which issue (file, macro or none, text)
   drafts.json             the author's unsent replies
+  handover.json           whether the review is live; the last reply handed over, and the last one the agent has read
   snapshots/              versions of the sources
   cache/                  instrumented copy; `renders/<PDF hash>/` holds the PDF and its page images (ignored by git)
 ```
@@ -42,6 +44,7 @@ called.
 | `server` | HTTP: pages, JSON for the pages, MCP; refuses requests from elsewhere |
 | `tools`, `cli` | the agent's operations; each is an MCP tool and a command of the same name |
 | `service` | what the pages, the tools and the commands all do to a project |
+| `handover` | when the agent hears of the author's replies |
 | `store` | the log, the spans and the drafts; derives the issues |
 | `matching` | which mark is which after an edit, and so whose issue it belongs to |
 | `passages` | where a quote stands after an edit: what changed between two versions of a file, and where a passage went |
@@ -53,6 +56,16 @@ called.
 | `project`, `config` | one project; the lists of the service |
 | `system` | what Windows does its own way: locks, links, and ending a program with all it started |
 | `errors`, `log` | refusals; the log |
+
+## Waking the agent
+
+MCP has no way for a service to start work in an idle session. So the agent leaves a command running in the background
+that asks `/p/<project>/wait`, and its client wakes it when the command ends. The request is answered once replies were
+handed over or, in a live review, once there is one that the agent has not read. `inbox` marks everything up to then as
+read. After four minutes, and when the service stops, the answer is a 503, at which curl asks again.
+
+One agent waits for a project at a time. A second one takes the place of the first, which is told to leave the document
+alone. Whether one waits is known only to the running service and is not stored.
 
 ## When something fails
 

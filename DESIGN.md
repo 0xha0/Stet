@@ -243,6 +243,10 @@ A question of the assistant shows its options as full-width rows with their digi
 ### Fields
 Card or ground colour, 1 px line, 10 px corners. Focus is a blue border with a soft 3 px ring.
 
+### Handing over
+A line below the list, always in the same place: the choice between together and live, where the replies are, and the button.
+The button is primary once nothing is left to review.
+
 ### Filter
 One row of choices with a sliding thumb: the count above, the status below.
 

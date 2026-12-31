@@ -156,11 +156,21 @@ export interface BuiltView {
 
 export type View = UnbuiltView | BuiltView;
 
-/** What the review page polls: when the document was typeset, whether its sources moved on, how long the log is. */
+/** How the author's replies reach the agent, and how many wait for it. `live`: each goes at once; `unsent`: the author has not handed them over; `coming`: they were, and the agent has not fetched them; `working`: it has; `listening`: an agent is there for more. */
+export interface Handover {
+  live: boolean;
+  unsent: number;
+  coming: number;
+  working: number;
+  listening: boolean;
+}
+
+/** What the review page polls. */
 export interface Meta {
   built_at: string | null;
   stale: boolean;
   events: number;
+  handover: Handover;
 }
 
 /** A document on the home page; one that cannot be read has only `project` and `error`. */

@@ -60,6 +60,10 @@ def building(project: Project) -> AbstractContextManager[None]:
 # ---- the conversation ----
 
 
+def log_path(project: Project) -> Path:
+    return project.dir / "events.jsonl"
+
+
 def _read_log(path: Path) -> tuple[list[Event], int]:
     """The events of a log and the length of the part that holds them. A last line without an end was cut off while it
     was written, by a full disk or a crash: nobody was told that it was stored, so it does not count."""
@@ -76,12 +80,17 @@ def _read_log(path: Path) -> tuple[list[Event], int]:
 
 
 def read_events(project: Project) -> list[Event]:
-    return _read_log(project.dir / "events.jsonl")[0]
+    return _read_log(log_path(project))[0]
+
+
+def latest(project: Project) -> int:
+    """The number of the last event; 0 without any."""
+    return len(read_events(project))
 
 
 def append_event(project: Project, event: dict[str, Any]) -> dict[str, Any]:
     """Append one event; a new issue gets the next free number."""
-    path = project.dir / "events.jsonl"
+    path = log_path(project)
     with locked(project):
         events, end = _read_log(path)
         if event["type"] == "open":

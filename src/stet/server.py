@@ -29,7 +29,7 @@ from starlette.responses import FileResponse, JSONResponse, RedirectResponse, Re
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import build as builder
-from . import config, locales, pdf, service, store
+from . import config, handover, locales, pdf, service, store
 from . import log as service_log
 from .config import DEFAULT_HOST, DEFAULT_PORT, resolve_project
 from .errors import BuildError, NoProject, Refused
@@ -42,6 +42,9 @@ of replies, which the author reads and answers in the page, not in this chat. Th
 what to do next.
 A round: `inbox`, edit the document's own .tex files, `build`, settle what it reports, then `reply` to every issue you
 handled. A reply describes an edit already made; to propose one and let the author decide, reply with `ask`.
+Then wait for more: run `curl -s --retry 99999 --retry-delay 2 --retry-all-errors {address}p/<project>/wait` as a
+background command that wakes you when it ends, and end your turn. What it prints says what to do. Skip this if no
+command can wake you.
 Mark every edit of the text with the macros of the mark rules, or the author cannot see it: old words in the `removed`
 one, new words in the `added` one. Mark the smallest difference: words that stay the same stand outside the macros, so
 one changed word marks one word, never its sentence.
@@ -51,6 +54,11 @@ again. If the document has no such macros, propose the ones that `survey_documen
 leave edits unmarked only if the author wants that. Then give the author the page address: {address}p/<project>/
 Write titles, replies and options in the language that the results name as `write_in`: the author chose it in the page.
 Words you propose for the document stay in the document's language."""
+WAITED = {  # what an agent that waited is told
+    "due": "The author has replied in {project}. Call `inbox` once, handle all it lists, then wait again.\n",
+    "replaced": "A newer command waits for {project} in place of this one. If you did not start it, another session "
+    "works on the document: leave it alone and do not wait again.\n",
+}
 STATUS = {NoProject: 404, BuildError: 422}  # of an answer that refuses; any other refusal is a 400
 FAULT = "Something went wrong inside Stet; its log says what."
 PDF_HASH = re.compile(r"[0-9a-f]{40}")
@@ -122,6 +130,13 @@ def text(args: dict[str, Any], name: str) -> str:
     value = args.get(name, "")
     if not isinstance(value, str):
         raise Refused(f"{name} must be a text")
+    return value
+
+
+def flag(args: dict[str, Any], name: str) -> bool:
+    value = args.get(name)
+    if not isinstance(value, bool):
+        raise Refused(f"{name} must be true or false")
     return value
 
 
@@ -232,6 +247,16 @@ async def page_image(request: Request) -> Response:
     return FileResponse(path, media_type="image/png", headers=FOR_EVER)
 
 
+@mcp.custom_route("/p/{slug}/wait", methods=["GET"])
+async def wait(request: Request) -> Response:
+    """Answered once the agent has something to do. A 503 makes curl ask again."""
+    slug = request.path_params["slug"]
+    outcome = await handover.agents.wait(resolve_project(slug), request.is_disconnected)
+    if outcome not in WAITED:
+        return Response(status_code=503)
+    return Response(WAITED[outcome].format(project=slug), media_type="text/plain")
+
+
 def overview() -> Overview:
     """What the home page shows: the documents, when an agent last called, and the folder documents must be under
     (empty if any will do)."""
@@ -245,7 +270,7 @@ def overview() -> Overview:
 route("/api/home")(lambda project, args: overview())
 route("/api/language", "POST")(lambda project, args: {"language": locales.choose(text(args, "language"))})
 route("/p/{slug}/view")(lambda project, args: service.view(project))
-route("/p/{slug}/meta")(lambda project, args: service.meta(project))
+route("/p/{slug}/meta")(lambda project, args: {**service.meta(project), "handover": handover.state(project)})
 route("/p/{slug}/diff")(
     lambda project, args: {
         "diff": service.diff_versions(
@@ -271,6 +296,12 @@ route("/p/{slug}/draft", "POST")(
 route("/p/{slug}/note", "POST")(lambda project, args: {"n": service.note(project, box(args), pdf_hash(args))})
 route("/p/{slug}/retract", "POST")(lambda project, args: service.retract(project, number(args, "n")) or {"ok": True})
 route("/p/{slug}/withdraw", "POST")(lambda project, args: service.withdraw(project, number(args, "n")) or {"ok": True})
+
+
+route("/p/{slug}/live", "POST")(
+    lambda project, args: handover.go_live(project, flag(args, "on")) or handover.state(project)
+)
+route("/p/{slug}/handover", "POST")(lambda project, args: handover.send(project) or handover.state(project))
 
 
 # The service answers only requests addressed to this machine, whatever address the process listens on: in a
@@ -348,7 +379,7 @@ def app() -> Starlette:
 
 
 class Service(uvicorn.Server):
-    """The server ends once every request is answered, so a build must not keep it waiting."""
+    """The server ends once every request is answered, so neither a build nor an agent that waits must keep it."""
 
     shows = ""  # a page to open in the browser once the server listens
 

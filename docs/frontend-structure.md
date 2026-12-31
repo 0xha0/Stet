@@ -23,6 +23,7 @@ review/
   pages/                    left: the viewer for page images: Pages → Page, ZoomBar
   issues/                   right: IssuePanel
     toolbar/                  Toolbar → StatusFilter, Steps and Place, Toast, SearchBar
+    HandOver                  how replies reach the assistant: live or together, and the button for it
     IssueList                 → Tip, Waiting, IssueCard, Empty, Unfiled
     IssueCard                 → OpenIssue → Source, Thread, NewReply, ReplyBox
     Thread                    → Entry, Changed, Note
@@ -58,7 +59,7 @@ fields it names and is the only one to change them; `store.ts` lists them by mod
 
 | Module | Owns | Does |
 |---|---|---|
-| `document` | `view`, `trouble`, `stale`, `building` | loads, polls, merges, builds, fetches differences; says why the document cannot be read |
+| `document` | `view`, `trouble`, `stale`, `building`, `handover` | loads, polls, merges, builds, fetches differences, hands replies over; says why the document cannot be read |
 | `drafts` | `saved` | keeps what is typed until the service has it, and puts it into an answer that is older |
 | `replies` | `sending`, `drawn` | sends verdicts and boxes, takes back, deletes; remembers that the author can draw a box |
 | `browsing` | `focus`, `last`, `writing`, `refused`, `hot`, `filter`, `query`, `mark`, `unfiledOpen`; which long replies were unfolded, which draws nothing by itself | opens, steps, filters, searches; remembers the place |
@@ -66,7 +67,7 @@ fields it names and is the only one to change them; `store.ts` lists them by mod
 | `review` | nothing | makes the modules, connects them, and hands out one set of actions that stays the same |
 
 `model.ts` has the rules without state: what a filter and a search leave to see (`browse`), what the author can send now
-(`sendable`), how a new view is merged into the old one. What follows from the state is worked out once, in `model.ts`, and
+(`sendable`), where the replies to the assistant are (`handing`), how a new view is merged into the old one. What follows from the state is worked out once, in `model.ts`, and
 handed on; no part filters the issues again.
 
 State sometimes has to move what is on the screen: scroll to a card, put the cursor into a field. `screen.ts` declares

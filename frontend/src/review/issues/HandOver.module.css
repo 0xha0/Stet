@@ -1,0 +1,17 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  padding: var(--space-8) var(--space-12);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-label);
+}
+.mode {
+  flex: none;
+}
+.stage {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  text-wrap: pretty;
+}

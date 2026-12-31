@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import Any, Concatenate, ParamSpec, TypeVar
 
 from . import build as builder
-from . import config, matching, passages, pdf, store
+from . import config, handover, matching, passages, pdf, store
 from .build import format_of, scan_project
 from .errors import Refused
 from .marks import Mark, splice
@@ -24,8 +24,8 @@ from .shapes import (
     DrawnBox,
     Issue,
     MarkRect,
-    Meta,
     Placement,
+    Progress,
     Quoted,
     Side,
     Span,
@@ -118,7 +118,7 @@ def _unbuilt(issue: Thread, data: BuildData) -> Placement:
 def view(project: Project) -> View:
     """Everything the page shows: issues with their rounds, where they stand, and the marks no issue owns."""
     data = builder.read_data(project)
-    events = len(store.read_events(project))
+    events = store.latest(project)
     if data is None:
         return {
             "title": project.title,
@@ -152,13 +152,13 @@ def view(project: Project) -> View:
     }
 
 
-def meta(project: Project) -> Meta:
-    """What the page polls: when it was built, whether the sources moved on, how long the log is."""
+def meta(project: Project) -> Progress:
+    """When the document was built, whether the sources moved on, how long the log is."""
     data = builder.read_data(project)
     return {
         "built_at": data["built_at"] if data else None,
         "stale": data is not None and builder.is_stale(project, data),
-        "events": len(store.read_events(project)),
+        "events": store.latest(project),
     }
 
 
@@ -221,8 +221,10 @@ def get_issue(project: Project, n: int) -> dict[str, Any]:
 
 
 def inbox(project: Project) -> list[dict[str, Any]]:
-    """Issues waiting for the agent, each with its place in the source and its current round."""
-    return [
+    """Issues waiting for the agent, each with its place in the source and its current round. The agent knows of them
+    from now on."""
+    known = store.latest(project)
+    waiting = [
         {
             "n": issue["n"],
             "title": issue["title"],
@@ -239,6 +241,8 @@ def inbox(project: Project) -> list[dict[str, Any]]:
         for issue in _built_issues(project)
         if issue["turn"] == "agent"
     ]
+    handover.take(project, known)
+    return waiting
 
 
 def _hunks_at(diff: list[str], lines: list[tuple[int, int]]) -> list[str]:

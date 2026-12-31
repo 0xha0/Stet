@@ -42,6 +42,20 @@ them; list arguments are JSON). This page is about what takes judgement.
   `build`; a box the author drew then stands there. An issue you only discussed keeps its place.
 - Settle what `build` reports before you reply.
 
+## Going on by yourself
+
+The author decides in the page when their replies reach you: each at once (**Live**), for small corrections, or all
+together when they press **Hand over**, so that you see the whole review before you edit. You do the same in both cases:
+
+1. When every issue is answered, also after you took on a document, run the wait command from the instructions of the MCP
+   server in the background and end your turn. It ends when there is work and prints what to do; its end wakes you.
+2. Call `inbox` once per wake-up and handle all it lists as one round: read every reply before the first edit, since one can
+   bear on another, and `build` once. What the author writes meanwhile waits for the next wake-up.
+3. Wait again. Leave nothing in the inbox unanswered: you are not woken for it a second time.
+
+Run one such command per project. If it prints that another session has taken over, stop. If it fails, run it again; if your
+client has no command that wakes you, leave it out and let the author send you a message.
+
 ## Marking an edit
 
 Old words go inside the macro the rules call `removed`, new words inside the one they call `added`. **Mark the smallest

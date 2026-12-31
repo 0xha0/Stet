@@ -135,6 +135,11 @@ def run_tool(
     return subprocess.CompletedProcess(cmd, run.returncode, out, err)
 
 
+def stopping() -> bool:
+    """Whether the service is going down."""
+    return _STOPPED.is_set()
+
+
 def stop_tools() -> None:
     """End every program that runs, and start no other: the service is going down."""
     _STOPPED.set()

@@ -2,7 +2,7 @@
 // contract.test.ts holds it to what the real service did with the same requests.
 import { vi } from "vitest";
 import type { Seen } from "../shared/api";
-import type { Ask, BuiltView, Entry, Issue, Turn, Verdict } from "../shared/types";
+import type { Ask, BuiltView, Entry, Handover, Issue, Turn, Verdict } from "../shared/types";
 
 let seq = 0;
 export const entry = (over: Partial<Entry> = {}): Entry => ({
@@ -81,7 +81,7 @@ function turnAfter(said: Entry): Turn {
   return accepts && !said.text ? "closed" : "agent";
 }
 
-type Sent = { n: number; text: string } & Verdict & Seen;
+type Sent = { n: number; text: string; on?: boolean } & Verdict & Seen;
 
 /** An issue after the author's reply. */
 function replied(found: Issue, { text, decision, pick, version, rev }: Sent): Issue {
@@ -104,6 +104,9 @@ export function fakeService(first: BuiltView) {
   const service = {
     view: first,
     stale: false,
+    live: false,
+    listening: false,
+    handedOver: 0, // the last event that was handed over
     down: false,
     broken: "", // the one path that cannot be reached
     missing: false,
@@ -124,11 +127,24 @@ export function fakeService(first: BuiltView) {
     sent: (path: string) => service.posts.filter((post) => post.path === path).map(({ body }) => body),
   };
 
+  const handover = (): Handover => {
+    const { live, listening, handedOver } = service;
+    const replies = service.view.issues.filter(({ turn }) => turn === "agent");
+    const coming = replies.filter(({ entries }) => live || entries.at(-1)!.seq <= handedOver).length;
+    return { live, listening, unsent: replies.length - coming, coming, working: 0 };
+  };
+
   const change = (path: string, body: Sent): unknown => {
     service.posts.push({ path, body: { ...body } });
     const { issues, events } = service.view;
     const found = issues.find((i) => i.n === body.n)!;
     switch (path) {
+      case "live":
+        service.live = Boolean(body.on);
+        return handover();
+      case "handover":
+        service.handedOver = seq;
+        return handover();
       case "draft":
         service.view = { ...service.view, issues: issues.map((i) => (i === found ? { ...i, draft: body.text } : i)) };
         break;
@@ -159,7 +175,7 @@ export function fakeService(first: BuiltView) {
     if (path === "view") return service.view;
     if (path === "diff") return { diff: DIFF };
     const { built_at, events } = service.view;
-    return { built_at, events, stale: service.stale };
+    return { built_at, events, stale: service.stale, handover: handover() };
   };
 
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {

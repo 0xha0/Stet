@@ -1,5 +1,5 @@
 // The one place that talks to the service.
-import type { Meta, Overview, Rect, Verdict, View } from "./types";
+import type { Handover, Meta, Overview, Rect, Verdict, View } from "./types";
 
 /** The service answered that it will not do what it was asked. */
 export class Refused extends Error {
@@ -66,6 +66,8 @@ export function projectApi(slug: string) {
       request<{ n: number }>(`${base}note`, { page: p, ...box, pdf }).then(({ n }) => n),
     retract: (n: number) => request<unknown>(`${base}retract`, { n }),
     withdraw: (n: number) => request<unknown>(`${base}withdraw`, { n }),
+    live: (on: boolean) => request<Handover>(`${base}live`, { on }),
+    handOver: () => request<Handover>(`${base}handover`, {}),
   };
 }
 export type ProjectApi = ReturnType<typeof projectApi>;

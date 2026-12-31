@@ -334,12 +334,30 @@ class BuiltView(TypedDict):
 View = UnbuiltView | BuiltView
 
 
-class Meta(TypedDict):
-    """What the review page polls: when the document was typeset, whether its sources moved on, how long the log is."""
+class Handover(TypedDict):
+    """How the author's replies reach the agent, and how many wait for it. `live`: each goes at once; `unsent`: the
+    author has not handed them over; `coming`: they were, and the agent has not fetched them; `working`: it has;
+    `listening`: an agent is there for more."""
+
+    live: bool
+    unsent: int
+    coming: int
+    working: int
+    listening: bool
+
+
+class Progress(TypedDict):
+    """When the document was typeset, whether its sources moved on, how long the log is."""
 
     built_at: str | None
     stale: bool
     events: int
+
+
+class Meta(Progress):
+    """What the review page polls."""
+
+    handover: Handover
 
 
 class DocumentEntry(TypedDict):

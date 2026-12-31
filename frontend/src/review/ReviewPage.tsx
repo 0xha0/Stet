@@ -90,6 +90,7 @@ export default function ReviewPage({ slug }: { slug: string }) {
               looseOpen={state.unfiledOpen}
               looseShown={state.mark}
               notice={state.toast}
+              handing={review.handing}
               drawn={state.drawn}
               help={<KeyList />}
               actions={actions}

@@ -16,6 +16,7 @@ from stet.errors import Refused
 from stet.util import write_json
 
 HERE = "http://127.0.0.1:6281"
+NOTHING = {"live": False, "unsent": 0, "coming": 0, "working": 0, "listening": False}  # is handed over
 
 
 @pytest.fixture
@@ -112,14 +113,19 @@ def test_a_page_is_served_sharper_on_request(paper, client):
 def test_what_the_page_sends_and_asks_for_reaches_the_document(paper, client):
     """The conversation itself is in test_contract.py."""
     base = f"/p/{config.register(paper)}"
-    assert client.get(f"{base}/meta").json() == {"built_at": None, "stale": False, "events": 0}
+    assert client.get(f"{base}/meta").json() == {"built_at": None, "stale": False, "events": 0, "handover": NOTHING}
     assert client.post(f"{base}/build", json={}).status_code == 200
     rect = built(paper)["unassigned"][0]["rects"][0]
     drawn = {"page": rect["p"], "x": rect["x"], "y": rect["y"], "w": rect["w"], "h": rect["h"]}
     n = client.post(f"{base}/note", json=drawn).json()["n"]
     box = drawn_box(paper, n)
     assert drawn.items() <= box.items() and box["text"] and box["file"] == "main.tex"
-    assert client.get(f"{base}/meta").json() == {"built_at": built(paper)["built_at"], "stale": False, "events": 1}
+    assert client.get(f"{base}/meta").json() == {
+        "built_at": built(paper)["built_at"],
+        "stale": False,
+        "events": 1,
+        "handover": NOTHING,
+    }
 
     edit(paper, "The paper ends here", "The paper stops here")
     assert client.get(f"{base}/meta").json()["stale"] is True

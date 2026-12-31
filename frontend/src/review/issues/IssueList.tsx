@@ -26,6 +26,8 @@ export interface ListProps {
   version: number | null;
   browsed: Browsed;
   filter: Filter;
+  /** the assistant comes for the replies by itself */
+  comes: boolean;
   query: string | null;
   focus: number | null;
   /** the issue under the pointer */
@@ -47,6 +49,7 @@ export function IssueList({
   version,
   browsed,
   filter,
+  comes,
   query,
   focus,
   hot,
@@ -97,7 +100,7 @@ export function IssueList({
   return (
     <div className={styles.list} ref={list} {...hover}>
       <div className={styles.tip}>{built && !drawn ? <Tip onKnown={actions.knowDrawing} /> : null}</div>
-      {found.length && filter === "agent" && !query ? (
+      {found.length && filter === "agent" && !query && !comes ? (
         <Waiting project={project} n={listed.length} what="review.waiting" />
       ) : null}
       {listed.map((issue) => (
@@ -114,7 +117,7 @@ export function IssueList({
         />
       ))}
       {built && found.length ? null : (
-        <Empty project={project} built={built} filter={filter} query={words} waiting={counts.agent} />
+        <Empty project={project} built={built} filter={filter} query={words} waiting={counts.agent} comes={comes} />
       )}
       {loose.length ? (
         <div className={styles.unfiled}>

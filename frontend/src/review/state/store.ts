@@ -1,7 +1,7 @@
 // What the review page knows, in one immutable object, and how a change of it reaches the screen.
 import { flushSync } from "react-dom";
 import { recall } from "../../shared/prefs";
-import type { Verdict, View } from "../../shared/types";
+import type { Handover, Verdict, View } from "../../shared/types";
 import { FILTERS, type Filter, type Notice, type Read } from "./model";
 import type { Change, Screens } from "./screen";
 
@@ -14,6 +14,8 @@ interface State {
   /** the source is newer than the pages */
   stale: boolean;
   building: boolean;
+  /** how replies reach the assistant; null until it is known */
+  handover: Handover | null;
 
   // drafts
   /** the issue whose draft was stored last, or could not be, until the author types on */
@@ -55,6 +57,7 @@ export class Store {
     trouble: null,
     stale: false,
     building: false,
+    handover: null,
     saved: null,
     sending: null,
     drawn: Boolean(recall("drawn")),

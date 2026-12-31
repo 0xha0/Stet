@@ -1,7 +1,16 @@
 // What the review page works out from the data, without a DOM.
 import type { Message } from "../../shared/i18n";
 import { merged } from "../../shared/same";
-import { type Decision, type Entry, type Issue, TURNS, type Turn, type Verdict, type View } from "../../shared/types";
+import {
+  type Decision,
+  type Entry,
+  type Handover,
+  type Issue,
+  TURNS,
+  type Turn,
+  type Verdict,
+  type View,
+} from "../../shared/types";
 
 export type Filter = Turn | "all";
 export const FILTERS: Filter[] = [...TURNS, "all"];
@@ -146,6 +155,36 @@ export function matches(issue: Issue, query: string | null): boolean {
     .join("\n")
     .toLowerCase();
   return words.every((word) => all.includes(word));
+}
+
+/** What there is to say about the replies that wait for the assistant:
+ * - unsent: the author has not handed them over;
+ * - sent: they are on their way, `busy`: to an assistant that works on others, `away`: and none is there;
+ * - working: the assistant has them, `left`: but waits for new ones without having answered;
+ * - listening, none: there are none, and an assistant is there or not. */
+type Stage = "unsent" | "sent" | "busy" | "away" | "working" | "left" | "listening" | "none";
+
+export interface Handing {
+  live: boolean;
+  stage: Stage;
+  /** how many replies are at that stage */
+  n: number;
+  /** the assistant comes for the replies by itself: it needs no message */
+  comes: boolean;
+  /** nothing waits for the author */
+  reviewed: boolean;
+}
+
+export function handing(handover: Handover, issues: Issue[]): Handing {
+  const { live, unsent, coming, working, listening } = handover;
+  const comes = listening || working > 0;
+  const reviewed = issues.every(({ turn }) => turn !== "user");
+  const at = (stage: Stage, n: number) => ({ live, stage, n, comes, reviewed });
+  if (unsent) return at("unsent", unsent);
+  if (coming && listening) return at("sent", coming);
+  if (coming) return at(working ? "busy" : "away", coming);
+  if (working) return at(listening ? "left" : "working", working);
+  return at(listening ? "listening" : "none", 0);
 }
 
 export const stamp = (state: { built_at: string | null; events: number }) => `${state.built_at}|${state.events}`;

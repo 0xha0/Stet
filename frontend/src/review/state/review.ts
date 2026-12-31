@@ -4,7 +4,7 @@ import { kept } from "../../shared/same";
 import { Browsing } from "./browsing";
 import { DocumentData } from "./document";
 import { Drafts } from "./drafts";
-import type { ReplyState } from "./model";
+import { type Handing, handing, type ReplyState } from "./model";
 import { Notices } from "./notices";
 import { Replies } from "./replies";
 import { Store } from "./store";
@@ -54,6 +54,11 @@ export function createReview(slug: string) {
     get browsed() {
       return browsing.browsed;
     },
+    /** Null until it is known. */
+    get handing(): Handing | null {
+      const { view, handover } = store.state;
+      return view && handover && handing(handover, view.issues);
+    },
     /** The same object as long as nothing in it changes. */
     get reply() {
       const { focus, writing, saved, trouble, sending, refused } = store.state;
@@ -71,6 +76,8 @@ export function createReview(slug: string) {
     /** These stay the same for the life of the page. */
     actions: {
       build: document.build,
+      goLive: document.goLive,
+      handOver: document.handOver,
       loadDiff: document.diff,
       diffFailed: (error: unknown) => notices.failed("review.diff.failed", error),
       type,

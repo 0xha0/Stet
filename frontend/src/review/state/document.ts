@@ -1,6 +1,7 @@
 import { type DiffQuery, type ProjectApi, Refused, type Seen, Unreachable } from "../../shared/api";
 import { t } from "../../shared/i18n";
-import type { Issue } from "../../shared/types";
+import { kept } from "../../shared/same";
+import type { Handover, Issue } from "../../shared/types";
 import type { Drafts } from "./drafts";
 import { merge, stamp } from "./model";
 import type { Notices } from "./notices";
@@ -46,6 +47,7 @@ export class DocumentData {
         const meta = await api.meta();
         drafts.retry();
         if (stamp(meta) !== stamp(store.state.view!)) await load();
+        this.reached(meta.handover);
         const { trouble, stale } = store.state;
         if (trouble !== null || stale !== meta.stale) store.set({ trouble: null, stale: meta.stale });
       } catch (error) {
@@ -83,6 +85,7 @@ export class DocumentData {
   async refresh(): Promise<boolean> {
     try {
       await this.load();
+      this.reached((await this.api.meta()).handover);
       return true;
     } catch (error) {
       this.failed(error);
@@ -96,6 +99,26 @@ export class DocumentData {
     this.store.set({
       view: { ...view, issues: view.issues.map((issue) => (issue.n === n ? { ...issue, draft } : issue)) },
     });
+  }
+
+  private reached(now: Handover): void {
+    const { handover } = this.store.state;
+    const next = kept<Handover | null>(handover, now);
+    if (next !== handover) this.store.set({ handover: next });
+  }
+
+  /** From now on every reply goes to the assistant at once, or waits until the author hands it over. */
+  goLive = (live: boolean) => this.pass(() => this.api.live(live));
+
+  /** Hand every reply that waits over to the assistant. */
+  handOver = () => this.pass(this.api.handOver);
+
+  private async pass(change: () => Promise<Handover>): Promise<void> {
+    try {
+      this.reached(await change());
+    } catch (error) {
+      this.notices.failed("handover.failed", error);
+    }
   }
 
   build = async () => {

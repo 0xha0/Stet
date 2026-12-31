@@ -13,21 +13,24 @@ export const Waiting = ({ project, n, what }: { project: string; n: number; what
   </div>
 );
 
-/** Why the list shows no issue. `waiting`: how many the assistant is to work on. */
+/** Why the list shows no issue. `waiting`: how many the assistant is to work on. Unless it comes for them by itself,
+ * the author has to send it a message. */
 export function Empty({
   project,
   built,
   filter,
   query,
   waiting,
+  comes,
 }: {
   project: string;
   built: boolean;
   filter: Filter;
   query: string;
   waiting: number;
+  comes: boolean;
 }) {
-  if (built && !query && filter === "user" && waiting)
+  if (built && !query && filter === "user" && waiting && !comes)
     return <Waiting project={project} n={waiting} what="review.none.waiting" />;
   let why: Message = filter === "user" ? "review.none.user" : "review.none";
   if (query) why = "review.search.none";
