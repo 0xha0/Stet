@@ -22,7 +22,8 @@ def list_projects() -> list[dict[str, Any]]:
 
 def survey_document(source_dir: str, root: str = "main.tex") -> dict:
     """The files of a document, the macros it defines that look like markup, and how often each is used. `engines` can
-    typeset it; `write_in` is the language to write to the author in."""
+    typeset it; `write_in` is the language to write to the author in. `suggested` is for a document without markup for
+    changes: what to propose for its preamble, except packages it loads already, and the mark rules that go with it."""
     source = Path(source_dir).expanduser().resolve()
     form = formats.for_file(root)
     if not (source / root).is_file():

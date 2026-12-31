@@ -42,9 +42,13 @@ of replies, which the author reads and answers in the page, not in this chat. Th
 what to do next.
 A round: `inbox`, edit the document's own .tex files, `build`, settle what it reports, then `reply` to every issue you
 handled. A reply describes an edit already made; to propose one and let the author decide, reply with `ask`.
+Mark every edit of the text with the macros of the mark rules, or the author cannot see it: old words in the `removed`
+one, new words in the `added` one. Mark the smallest difference: words that stay the same stand outside the macros, so
+one changed word marks one word, never its sentence.
 To take on a document: `survey_document`, look at how the author marks changes, agree the mark rules with the author,
 `init_project`, `build`, then `open_issue` for the marks it lists as unassigned, one issue per change, and `build`
-again. A document without marks needs no rules. Then give the author the page address: {address}p/<project>/
+again. If the document has no such macros, propose the ones that `survey_document` suggests before your first edit;
+leave edits unmarked only if the author wants that. Then give the author the page address: {address}p/<project>/
 Write titles, replies and options in the language that the results name as `write_in`: the author chose it in the page.
 Words you propose for the document stay in the document's language."""
 STATUS = {NoProject: 404, BuildError: 422}  # of an answer that refuses; any other refusal is a 400

@@ -242,6 +242,19 @@ def scan_marks(text: str, rules: list[Rule], file: str = "") -> list[Mark]:
     return marks
 
 
+SUGGESTED = {  # to an author whose document has no markup of its own
+    "preamble": "\n".join(
+        [
+            r"\usepackage{xcolor}",
+            r"\usepackage[normalem]{ulem}",
+            r"\newcommand{\deleted}[1]{\textcolor{red}{\sout{#1}}}",
+            r"\newcommand{\revised}[1]{\textcolor{blue}{#1}}",
+        ]
+    ),
+    "rules": [{"macro": "deleted", "args": ["removed"]}, {"macro": "revised", "args": ["added"]}],
+}
+
+
 def survey(project: Project) -> dict[str, Any]:
     """What an agent needs to propose mark rules: defined macros that look like markup, and their use counts."""
     texts = read(project)
@@ -272,6 +285,7 @@ def survey(project: Project) -> dict[str, Any]:
         "candidate_macros": found,
         "markup_packages": sorted(packages & MARKUP_PACKAGES),
         "raw_command_counts": {name: n for name in RAW_COMMANDS if (n := uses(name))},
+        "suggested": SUGGESTED,
     }
 
 

@@ -24,6 +24,8 @@ them; list arguments are JSON). This page is about what takes judgement.
 ## Taking on a document
 
 - Read a few uses of each macro that `survey_document` finds, and decide what it means for this author.
+- If the document has no macros for changes, propose the ones in `suggested` before you edit anything: old text red and
+  struck out, new text blue. Leave edits unmarked only if the author says so.
 - Tell the author the rules you propose, in plain words (macro, what it marks, how often it occurs), and wait for their
   yes. Do not guess silently: the rules decide what the page shows.
 - Group the marks into issues, one per change. A change often owns several marks: the removed text and its replacement,
@@ -34,12 +36,37 @@ them; list arguments are JSON). This page is about what takes judgement.
 ## A round
 
 - Read the whole round of an issue before acting; `get_issue` gives earlier ones when the latest reply refers to them.
-- Keep the author's markup convention: new text inside the macro the rules call `added`, old text inside the one they
-  call `removed`.
+- Mark every edit of the text, as the next section says. An unmarked edit is one the author does not see.
 - The place an issue shows is where the author looks for your edit. Text you reword in place is followed by itself. If
   you edited another place for an issue, or more than one, `requote` it to all of them after the edit and before
   `build`; a box the author drew then stands there. An issue you only discussed keeps its place.
 - Settle what `build` reports before you reply.
+
+## Marking an edit
+
+Old words go inside the macro the rules call `removed`, new words inside the one they call `added`. **Mark the smallest
+difference**: words that stay the same stand outside the macros, once.
+
+```latex
+% before
+The cache keeps the most recent entries of every client.
+% wrong: the sentence is struck out and written again
+\deleted{The cache keeps the most recent entries of every client.}\revised{The cache keeps the most used entries of every client.}
+% right
+The cache keeps the most \deleted{recent}\revised{used} entries of every client.
+```
+
+- Go word by word; in Chinese or Japanese, by the characters that differ. Give each changed place its own marks, also
+  several in one sentence. All of them belong to the one issue.
+- Strike out a whole sentence only if hardly a word of it stays in place.
+- Marks compare with the text as it stood before its first mark, not with your last round. To reword what you added,
+  edit inside the `added` macro; if words of the original come back, take them out of both macros; if all do, no mark is
+  left.
+- Before `build`, check: with every `added` text dropped and every `removed` text put back, the original stands there
+  word for word.
+- A macro of the text may not take everything: `\sout` breaks on some citations, formulas and table rows. Agree a macro
+  for such places with the author and add it with `set_rules`, rather than leave the edit unmarked.
+- Comments and the preamble are not printed and need no marks.
 
 ## Proposing instead of editing
 

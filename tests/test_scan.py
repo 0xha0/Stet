@@ -174,6 +174,15 @@ def test_survey_lists_markup_macros_with_use_counts(paper):
     assert found == {"deleted": 2, "revised": 4, "accepted": 1}
 
 
+def test_the_markup_suggested_to_an_author_is_markup_that_stet_reads(paper):
+    suggested = survey(paper)["suggested"]
+    rules = make_rules(suggested["rules"], for_file("main.tex"))
+    marks = scan_marks(r"A \deleted{old}\revised{new} word", rules)
+    assert [mark.role for mark in marks] == ["removed", "added"]
+    (paper.source / "main.tex").write_text(suggested["preamble"], encoding="utf-8")
+    assert {macro["macro"] for macro in survey(paper)["candidate_macros"]} == {"deleted", "revised"}
+
+
 def test_survey_knows_the_other_ways_to_define_a_macro(paper):
     root = paper.source / "main.tex"
     root.write_text(
